@@ -9,7 +9,7 @@ import { httpsCallable } from 'firebase/functions';
 import './index.css';
 import { auth, db, functions } from './firebase-config.js';
 import ProductCatalog from './components/ProductCatalog.jsx';
-import PortalNewsNotice, { PortalListFilter } from './components/PortalNewsNotice.jsx';
+import PortalNewsNotice, { PortalListFilter, PriceNewsMark } from './components/PortalNewsNotice.jsx';
 import CatalogFilters from './components/CatalogFilters.jsx';
 import MasterSearchBox from './portal-next/MasterSearchBox.jsx';
 import { productMatchesCatalogFilters } from './utils/catalogFilters.js';
@@ -1306,7 +1306,10 @@ function PortalApp() {
       }`}
       onClick={() => setView(id)}
     >
-      {label}
+      <span className="inline-flex items-center gap-1.5">
+        {label}
+        {id === 'profile' ? <PriceNewsMark /> : null}
+      </span>
     </button>
   );
 
@@ -1471,7 +1474,10 @@ function PortalApp() {
                     setView(id);
                   }}
                 >
-                  {label}
+                  <span className="inline-flex items-center gap-2">
+                    {label}
+                    {id === 'profile' ? <PriceNewsMark /> : null}
+                  </span>
                 </button>
               ))}
               <a href="https://olimp-auto.biz/" target="_blank" rel="noopener noreferrer" className="block rounded-xl px-3 py-3 text-sm font-medium text-indigo-700 hover:bg-indigo-50" onClick={() => setMobileMenuOpen(false)}>
@@ -1497,7 +1503,7 @@ function PortalApp() {
       <div className="max-w-7xl mx-auto">
         {view === 'products' && (
           <>
-          <PortalNewsNotice />
+          <PortalNewsNotice onOpenProfile={() => setView('profile')} />
           <div className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl border border-stone-200 bg-white py-2 pl-11 pr-3 md:px-3">
             <FilterToggle
               checked={showOnlyInStock}

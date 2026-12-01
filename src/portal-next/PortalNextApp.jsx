@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import ProductCatalog from '../components/ProductCatalog.jsx';
-import PortalNewsNotice, { PortalListFilter } from '../components/PortalNewsNotice.jsx';
+import PortalNewsNotice, { PortalListFilter, PriceNewsMark } from '../components/PortalNewsNotice.jsx';
 import CatalogFilters from '../components/CatalogFilters.jsx';
 import { productMatchesCatalogFilters } from '../utils/catalogFilters.js';
 import { productMatchesListQuery } from '../utils/articleMatch.js';
@@ -183,7 +183,10 @@ export default function PortalNextApp() {
             </button>
             {menuOpen ? (
               <div className="absolute right-0 z-40 mt-2 w-52 rounded-2xl border border-stone-200 bg-white p-2 text-sm shadow-lg">
-                <button type="button" className="block w-full rounded-xl px-3 py-2 text-left hover:bg-stone-50" onClick={() => { setView('profile'); setMenuOpen(false); }}>Профіль і пароль</button>
+                <button type="button" className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left hover:bg-stone-50" onClick={() => { setView('profile'); setMenuOpen(false); }}>
+                  Профіль і пароль
+                  <PriceNewsMark />
+                </button>
                 <a href="/portal.html" className="block rounded-xl px-3 py-2 hover:bg-stone-50">Класичний портал</a>
                 <button type="button" className="block w-full rounded-xl px-3 py-2 text-left text-red-700 hover:bg-red-50" onClick={session.logout}>Вийти</button>
               </div>
@@ -235,9 +238,10 @@ export default function PortalNextApp() {
                 key={item.id}
                 type="button"
                 onClick={() => setView(item.id)}
-                className={`rounded-xl px-3 py-1.5 text-sm ${view === item.id ? 'bg-indigo-700 text-white' : 'text-stone-600 hover:bg-stone-100'}`}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm ${view === item.id ? 'bg-indigo-700 text-white' : 'text-stone-600 hover:bg-stone-100'}`}
               >
                 {item.label}
+                {item.id === 'profile' ? <PriceNewsMark /> : null}
               </button>
             ))}
           </nav>
@@ -254,7 +258,7 @@ export default function PortalNextApp() {
 
         {view === 'products' ? (
           <>
-            <PortalNewsNotice />
+            <PortalNewsNotice onOpenProfile={() => setView('profile')} />
             <div className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl border border-stone-200 bg-white px-3 py-2">
               <button type="button" className="rounded-xl bg-stone-900 px-3 py-1.5 text-sm text-white md:hidden" onClick={() => setCatalogOpen(true)}>Каталог</button>
               <Toggle checked={session.showOnlyInStock} onChange={session.setShowOnlyInStock} label="Наявні" />
@@ -404,8 +408,9 @@ export default function PortalNextApp() {
             key={item.id}
             type="button"
             onClick={() => setView(item.id)}
-            className={`px-2 py-3 text-xs font-medium ${view === item.id ? 'text-indigo-700' : 'text-stone-500'}`}
+            className={`flex flex-col items-center justify-end gap-0.5 px-2 pb-2 pt-1 text-xs font-medium ${view === item.id ? 'text-indigo-700' : 'text-stone-500'}`}
           >
+            {item.id === 'profile' ? <PriceNewsMark /> : <span className="h-3.5" aria-hidden />}
             {item.label}
           </button>
         ))}
