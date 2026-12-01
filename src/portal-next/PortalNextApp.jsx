@@ -1,14 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import ProductCatalog from '../components/ProductCatalog.jsx';
 import PortalNewsNotice, { PortalListFilter } from '../components/PortalNewsNotice.jsx';
-import PackSizeFilter from '../components/PackSizeFilter.jsx';
-import { packMatchesBucket } from '../utils/packFilter.js';
+import CatalogFilters from '../components/CatalogFilters.jsx';
+import { productMatchesCatalogFilters } from '../utils/catalogFilters.js';
+import { productMatchesListQuery } from '../utils/articleMatch.js';
 import FeaturedProductCards from '../components/FeaturedProductCards.jsx';
 import OrderHistory from '../OrderHistory.jsx';
 import SettlementsPage from '../SettlementsPage.jsx';
 import useDebouncedValue from '../admin/hooks/useDebouncedValue.js';
 import { FEATURED_GROUP_ID, usePortalSession } from './usePortalSession.js';
 import CatalogSidebar from './CatalogSidebar.jsx';
+import MasterSearchBox from './MasterSearchBox.jsx';
 import CartSheet from './CartSheet.jsx';
 import ProfilePanel from './ProfilePanel.jsx';
 
@@ -18,19 +20,6 @@ const VIEWS = [
   { id: 'settlements', label: 'Звірка' },
   { id: 'profile', label: 'Профіль' },
 ];
-
-function productHaystack(product) {
-  return [
-    product?.name,
-    product?.id,
-    product?.brand,
-    product?.pack,
-    product?.viscosities,
-    product?.tolerances,
-    ...(Array.isArray(product?.viscosityTags) ? product.viscosityTags : []),
-    ...(Array.isArray(product?.toleranceTags) ? product.toleranceTags : []),
-  ].filter(Boolean).join(' ').toLowerCase();
-}
 
 function BalanceChip({ code, amount, known, onOpen }) {
   if (!known) {
@@ -78,7 +67,7 @@ export default function PortalNextApp() {
   const [ledgerCurrency, setLedgerCurrency] = useState(null);
   const [ledgerNonce, setLedgerNonce] = useState(0);
   const [listQuery, setListQuery] = useState('');
-  const [packBucket, setPackBucket] = useState('');
+  const [catalogFilters, setCatalogFilters] = useState({ packBucket: '', viscosityTag: '', toleranceTag: '' });
   const [repeating, setRepeating] = useState(false);
   const debouncedListQuery = useDebouncedValue(listQuery, 400);
 
@@ -94,20 +83,18 @@ export default function PortalNextApp() {
   };
 
   const visibleProducts = useMemo(() => {
-    const q = debouncedListQuery.trim().toLowerCase();
-    return session.products.filter((p) => {
-      if (q && !productHaystack(p).includes(q)) return false;
-      return packMatchesBucket(p?.pack, packBucket);
-    });
-  }, [session.products, debouncedListQuery, packBucket]);
+    return session.products.filter((p) => (
+      productMatchesListQuery(p, debouncedListQuery)
+      && productMatchesCatalogFilters(p, catalogFilters)
+    ));
+  }, [session.products, debouncedListQuery, catalogFilters]);
 
   const visibleFeatured = useMemo(() => {
-    const q = debouncedListQuery.trim().toLowerCase();
-    return session.featuredProductsData.filter((p) => {
-      if (q && !productHaystack(p).includes(q)) return false;
-      return packMatchesBucket(p?.pack, packBucket);
-    });
-  }, [session.featuredProductsData, debouncedListQuery, packBucket]);
+    return session.featuredProductsData.filter((p) => (
+      productMatchesListQuery(p, debouncedListQuery)
+      && productMatchesCatalogFilters(p, catalogFilters)
+    ));
+  }, [session.featuredProductsData, debouncedListQuery, catalogFilters]);
 
   const showFeaturedBlock = session.showFeatured && (
     session.selectedGroup === FEATURED_GROUP_ID
@@ -157,13 +144,18 @@ export default function PortalNextApp() {
     }
   };
 
-  const runArticleSearch = async () => {
+  const runArticleSearch = async (article) => {
     setView('products');
     setCatalogOpen(false);
-    const result = await session.searchArticle();
+    const result = await session.searchArticle(article);
     if (result?.error) setNotice({ tone: 'err', text: result.error });
-    else if (result && result.ok === false) setNotice({ tone: 'err', text: 'За цим артикулом нічого не знайдено.' });
+    else if (result && result.ok === false) setNotice({ tone: 'err', text: 'Нічого не знайдено.' });
     else setNotice(null);
+  };
+
+  const pickMasterProduct = (item) => {
+    session.setArticleSearch(item.id);
+    runArticleSearch(item.id);
   };
 
   if (session.booting) {
@@ -176,29 +168,15 @@ export default function PortalNextApp() {
     <div className="min-h-screen bg-stone-100 pb-24 text-stone-900 md:pb-8">
       <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
-          <form
-            className="flex min-w-[16rem] flex-1 items-center gap-2"
-            onSubmit={(e) => { e.preventDefault(); runArticleSearch(); }}
-          >
-            <input
-              type="search"
-              value={session.articleSearch}
-              onChange={(e) => session.setArticleSearch(e.target.value)}
-              placeholder="Артикул, напр. KL 200"
-              className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm outline-none focus:border-indigo-500"
-            />
-            <button type="submit" disabled={session.isSearchingArticle} className="rounded-xl bg-indigo-700 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-800 disabled:opacity-50">
-              {session.isSearchingArticle ? '…' : 'Знайти'}
-            </button>
-            {session.articleSearch || session.isArticleSearchActive ? (
-              <button type="button" className="rounded-xl px-2 py-2 text-sm text-stone-600 hover:bg-stone-100" onClick={() => { session.clearArticleSearch(); setNotice(null); }}>
-                Скинути
-              </button>
-            ) : null}
-          </form>
-          <button type="button" className="relative rounded-xl bg-indigo-700 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-800" onClick={() => setCartOpen(true)}>
-            Кошик{qtyCount ? ` · ${qtyCount}` : ''}
-          </button>
+          <MasterSearchBox
+            value={session.articleSearch}
+            onChange={session.setArticleSearch}
+            onSearch={() => runArticleSearch()}
+            onPick={pickMasterProduct}
+            searching={session.isSearchingArticle}
+            showReset={Boolean(session.articleSearch || session.isArticleSearchActive)}
+            onReset={() => { session.clearArticleSearch(); setNotice(null); }}
+          />
           <div className="relative">
             <button type="button" className="rounded-xl bg-stone-100 px-3 py-2 text-sm hover:bg-stone-200" onClick={() => setMenuOpen((v) => !v)}>
               {session.client?.name || 'Профіль'}
@@ -216,17 +194,40 @@ export default function PortalNextApp() {
           <BalanceChip code="UAH" amount={session.balances.UAH} known={session.hasBalances} onOpen={() => openLedger('UAH')} />
           <BalanceChip code="EUR" amount={session.balances.EUR} known={session.hasBalances} onOpen={() => openLedger('EUR')} />
           {session.uahRate ? <span className="text-xs text-stone-500">Курс {Number(session.uahRate).toFixed(2)}</span> : null}
-          <div className="ml-auto flex rounded-xl bg-stone-100 p-1 text-sm">
-            {['EUR', 'UAH'].map((code) => (
-              <button
-                key={code}
-                type="button"
-                onClick={() => session.setSelectedCurrency(code)}
-                className={`rounded-lg px-3 py-1 ${session.selectedCurrency === code ? 'bg-white font-medium text-indigo-700 shadow-sm' : 'text-stone-600'}`}
-              >
-                {code}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <a
+              href="https://olimp-auto.biz/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="whitespace-nowrap rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+            >
+              Сайт запчастин
+            </a>
+            <a
+              href="https://www.fuchs.com/ua/uk/pidbir-olivi/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="whitespace-nowrap rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+            >
+              Підбір оливи
+            </a>
+            <div className="flex items-center gap-2">
+              <div className="flex rounded-xl bg-stone-100 p-1 text-sm">
+                {['EUR', 'UAH'].map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => session.setSelectedCurrency(code)}
+                    className={`rounded-lg px-3 py-1 ${session.selectedCurrency === code ? 'bg-white font-medium text-indigo-700 shadow-sm' : 'text-stone-600'}`}
+                  >
+                    {code}
+                  </button>
+                ))}
+              </div>
+              <button type="button" className="whitespace-nowrap rounded-lg bg-indigo-700 px-2.5 py-1 text-sm font-medium text-white hover:bg-indigo-800" onClick={() => setCartOpen(true)}>
+                Кошик{qtyCount ? ` · ${qtyCount}` : ''}
               </button>
-            ))}
+            </div>
           </div>
           <nav className="hidden items-center gap-1 md:flex">
             {VIEWS.map((item) => (
@@ -275,7 +276,11 @@ export default function PortalNextApp() {
                 onChange={setListQuery}
                 className="w-full sm:w-auto sm:min-w-[12rem] sm:flex-1"
               />
-              <PackSizeFilter value={packBucket} onChange={setPackBucket} />
+              <CatalogFilters
+                category={session.selectedCategory}
+                value={catalogFilters}
+                onChange={setCatalogFilters}
+              />
             </div>
             <div className="md:grid md:grid-cols-12 md:gap-4">
               <aside className={`fixed inset-y-0 left-0 z-40 flex w-[min(90vw,20rem)] bg-stone-100 p-3 shadow-xl transition-transform md:static md:z-auto md:col-span-3 md:block md:max-h-[calc(100vh-8rem)] md:w-auto md:translate-x-0 md:bg-transparent md:p-0 md:shadow-none ${catalogOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
@@ -341,9 +346,14 @@ export default function PortalNextApp() {
                 ) : !session.isFetchingProducts && !showFeaturedBlock ? (
                   <p className="rounded-2xl border border-dashed border-stone-300 bg-white px-4 py-8 text-center text-sm text-stone-500">Оберіть групу або бренд у каталозі, або знайдіть товар за артикулом.</p>
                 ) : null}
-                {session.hasMore && !session.isFetchingProducts ? (
+                {(session.phraseHasMore || session.hasMore) && !session.isFetchingProducts ? (
                   <div className="mt-4 text-center">
-                    <button type="button" className="rounded-xl bg-indigo-700 px-5 py-2 text-sm text-white disabled:opacity-50" disabled={session.isLoadingMore} onClick={session.loadMoreProducts}>
+                    <button
+                      type="button"
+                      className="rounded-xl bg-indigo-700 px-5 py-2 text-sm text-white disabled:opacity-50"
+                      disabled={session.isLoadingMore}
+                      onClick={session.phraseHasMore ? session.loadMorePhrase : session.loadMoreProducts}
+                    >
                       {session.isLoadingMore ? 'Завантаження…' : 'Завантажити ще'}
                     </button>
                   </div>

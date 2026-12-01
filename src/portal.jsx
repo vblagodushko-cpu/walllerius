@@ -10,8 +10,10 @@ import './index.css';
 import { auth, db, functions } from './firebase-config.js';
 import ProductCatalog from './components/ProductCatalog.jsx';
 import PortalNewsNotice, { PortalListFilter } from './components/PortalNewsNotice.jsx';
-import PackSizeFilter from './components/PackSizeFilter.jsx';
-import { packMatchesBucket } from './utils/packFilter.js';
+import CatalogFilters from './components/CatalogFilters.jsx';
+import MasterSearchBox from './portal-next/MasterSearchBox.jsx';
+import { productMatchesCatalogFilters } from './utils/catalogFilters.js';
+import { productMatchesListQuery } from './utils/articleMatch.js';
 import FeaturedProductCards from './components/FeaturedProductCards.jsx';
 import OrderHistory from './OrderHistory.jsx';
 import SettlementsPage from './SettlementsPage.jsx';
@@ -29,19 +31,6 @@ import {
 } from './utils/cartStockWarning.js';
 
 const FEATURED_GROUP_ID = '__featured__';
-
-function productHaystack(product) {
-  return [
-    product?.name,
-    product?.id,
-    product?.brand,
-    product?.pack,
-    product?.viscosities,
-    product?.tolerances,
-    ...(Array.isArray(product?.viscosityTags) ? product.viscosityTags : []),
-    ...(Array.isArray(product?.toleranceTags) ? product.toleranceTags : []),
-  ].filter(Boolean).join(' ').toLowerCase();
-}
 
 function FilterToggle({ checked, onChange, label }) {
   return (
@@ -361,6 +350,7 @@ function PortalApp() {
   const [brandSearch, setBrandSearch] = useState(""); // Пошук брендів у режимі "Всі бренди"
   /** На мобілці смарт-панель у drawer зліва; на md+ завжди видима в сітці. */
   const [mobileSmartPanelOpen, setMobileSmartPanelOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   /** Вертикальна позиція ручки «Каталог» (px від верху вьюпорту); перетягувати після утримування. */
   const [catalogEdgeTopPx, setCatalogEdgeTopPx] = useState(() => {
@@ -589,15 +579,14 @@ function PortalApp() {
   });
   const [selectedCategory, setSelectedCategory] = useState(null); // Категорія для фільтрації
   const [listQuery, setListQuery] = useState('');
-  const [packBucket, setPackBucket] = useState('');
+  const [catalogFilters, setCatalogFilters] = useState({ packBucket: '', viscosityTag: '', toleranceTag: '' });
   const debouncedListQuery = useDebouncedValue(listQuery, 400);
   const [isArticleSearchActive, setIsArticleSearchActive] = useState(false);
 
   const matchesListFilters = useCallback((product) => {
-    const q = debouncedListQuery.trim().toLowerCase();
-    if (q && !productHaystack(product).includes(q)) return false;
-    return packMatchesBucket(product?.pack, packBucket);
-  }, [debouncedListQuery, packBucket]);
+    if (!productMatchesListQuery(product, debouncedListQuery)) return false;
+    return productMatchesCatalogFilters(product, catalogFilters);
+  }, [debouncedListQuery, catalogFilters]);
 
   const visibleProducts = useMemo(
     () => products.filter(matchesListFilters),
@@ -627,6 +616,8 @@ function PortalApp() {
   // Пошук по артикулу
   const [articleSearch, setArticleSearch] = useState('');
   const [isSearchingArticle, setIsSearchingArticle] = useState(false);
+  const [phraseHasMore, setPhraseHasMore] = useState(false);
+  const phraseOffsetRef = useRef(0);
 
 
   const safeClient = useMemo(() => clientData || { name: user?.displayName || user?.phoneNumber || 'Клієнт', priceType: 'роздріб' }, [clientData, user]);
@@ -1069,6 +1060,13 @@ function PortalApp() {
     }
   }, [articleSearch, isArticleSearchActive]);
 
+  useEffect(() => {
+    if (!isArticleSearchActive) {
+      setPhraseHasMore(false);
+      phraseOffsetRef.current = 0;
+    }
+  }, [isArticleSearchActive]);
+
   const handleAddToCart = (product, price, quantity) => {
     // Отримуємо supplier з product (якщо передано selectedSupplier)
     const supplier = product.selectedSupplier || 'Мій склад';
@@ -1194,29 +1192,24 @@ function PortalApp() {
 
   const logout = async () => { await signOut(auth); localStorage.removeItem('shoppingCart'); window.location.href = '/login.html'; };
 
-  // Функція пошуку по артикулу
-  const handleArticleSearch = async () => {
-    if (!articleSearch.trim()) return;
-    
+  const handleArticleSearch = async (explicitArticle) => {
+    const article = String(explicitArticle ?? articleSearch).trim();
+    if (!article) return;
+
     setIsSearchingArticle(true);
     try {
-      const call = httpsCallable(functions, 'searchProductsByArticle');
-      const { data } = await call({ article: articleSearch.trim() });
-      
-      if (data.ok) {
-        // Перемикаємося на "Товари"
-        setView('products');
-        // Замінюємо список товарів результатами пошуку
+      const { data } = await httpsCallable(functions, 'searchCatalog')({ q: article, offset: 0 });
+      setView('products');
+      if (data?.ok && data.products?.length) {
         setProducts(data.products);
-        // Встановлюємо флаг активного пошуку
+        setHasMore(false);
+        phraseOffsetRef.current = data.nextOffset || 0;
+        setPhraseHasMore(Boolean(data.interpreted && data.hasMore));
         setIsArticleSearchActive(true);
-        if (data.foundViaSynonym) {
-          logger.debug(`Знайдено через синонім. Канонічний артикул: ${data.canonicalArticle}`);
-        }
       } else {
-        // При помилці - порожній список
-        setView('products');
         setProducts([]);
+        phraseOffsetRef.current = 0;
+        setPhraseHasMore(false);
         setIsArticleSearchActive(false);
       }
     } catch (e) {
@@ -1226,6 +1219,40 @@ function PortalApp() {
       setIsArticleSearchActive(false);
     } finally {
       setIsSearchingArticle(false);
+    }
+  };
+
+  const handleLoadMorePhrase = async () => {
+    const article = articleSearch.trim();
+    if (!article || !phraseHasMore || isLoadingMore) return;
+    setIsLoadingMore(true);
+    try {
+      const { data } = await httpsCallable(functions, 'searchCatalog')({ q: article, offset: phraseOffsetRef.current });
+      const next = data?.products || [];
+      setProducts((cur) => {
+        const seen = new Set(cur.map((item) => item.docId));
+        return [...cur, ...next.filter((item) => item?.docId && !seen.has(item.docId))];
+      });
+      phraseOffsetRef.current = data?.nextOffset || phraseOffsetRef.current;
+      setPhraseHasMore(Boolean(data?.hasMore));
+    } catch (e) {
+      logger.error('Помилка довантаження пошуку:', e);
+    } finally {
+      setIsLoadingMore(false);
+    }
+  };
+
+  const clearArticleSearch = () => {
+    setArticleSearch('');
+    setIsArticleSearchActive(false);
+    setPhraseHasMore(false);
+    phraseOffsetRef.current = 0;
+    if (selectedBrand) loadProductsByBrand(selectedBrand, false);
+    else if (selectedGroup && selectedGroup !== FEATURED_GROUP_ID) loadProductsByGroup(selectedGroup, false);
+    else {
+      setProducts([]);
+      setLastDocSnap(null);
+      setHasMore(false);
     }
   };
 
@@ -1241,6 +1268,15 @@ function PortalApp() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mobileSmartPanelOpen, closeMobileSmartPanel]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     const onResize = () => {
@@ -1304,6 +1340,16 @@ function PortalApp() {
     </div>
   );
 
+  const cartBtn = (
+    <button
+      type="button"
+      className="whitespace-nowrap rounded-lg bg-indigo-700 px-2.5 py-1 text-sm font-medium text-white hover:bg-indigo-800"
+      onClick={() => setIsCartVisible(true)}
+    >
+      Кошик{cart.length ? ` · ${cart.length}` : ''}
+    </button>
+  );
+
   return (
     <div className="bg-gray-100 min-h-screen font-sans p-4 sm:p-8 print:bg-white">
       <header className="mb-4 overflow-hidden rounded-lg border border-gray-200 bg-white">
@@ -1311,7 +1357,7 @@ function PortalApp() {
           <button
             type="button"
             onClick={() => setView('products')}
-            className={`flex h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold ${
+            className={`hidden h-10 shrink-0 items-center gap-2 rounded-xl px-3 text-sm font-semibold md:flex ${
               view === 'products'
                 ? 'bg-indigo-600 text-white'
                 : 'bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
@@ -1324,26 +1370,19 @@ function PortalApp() {
             <span className="sm:hidden">Каталог</span>
           </button>
 
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <input
-              type="text"
-              placeholder="Артикул, напр. KL 200"
-              value={articleSearch}
-              onChange={(e) => setArticleSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleArticleSearch();
-              }}
-              className="h-10 min-w-0 flex-1 rounded-lg border border-gray-200 px-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500"
-            />
-            <button
-              type="button"
-              onClick={handleArticleSearch}
-              disabled={isSearchingArticle}
-              className="h-10 shrink-0 rounded-lg bg-indigo-600 px-3 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 sm:px-4"
-            >
-              {isSearchingArticle ? '…' : 'Знайти'}
-            </button>
-          </div>
+          <MasterSearchBox
+            tone="classic"
+            value={articleSearch}
+            onChange={setArticleSearch}
+            onSearch={() => handleArticleSearch()}
+            onPick={(item) => {
+              setArticleSearch(item.id);
+              handleArticleSearch(item.id);
+            }}
+            searching={isSearchingArticle}
+            showReset={Boolean(articleSearch || isArticleSearchActive)}
+            onReset={clearArticleSearch}
+          />
 
           <div className="hidden shrink-0 items-center gap-2 md:flex">
             <nav className="flex h-10 items-center gap-0.5 rounded-xl bg-gray-100 p-1" aria-label="Розділи порталу">
@@ -1355,7 +1394,19 @@ function PortalApp() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-gray-100 px-3 py-1.5 sm:px-4">
+        <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 px-3 py-2 md:gap-3 md:px-4 md:py-1.5">
+          <button
+            type="button"
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-2.5 text-sm font-medium text-gray-800 md:hidden"
+            aria-expanded={mobileMenuOpen}
+            aria-haspopup="dialog"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75} aria-hidden>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M4 12h16M4 17h16" />
+            </svg>
+            Меню
+          </button>
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600">
             {hasBalances ? (
               <>
@@ -1367,23 +1418,87 @@ function PortalApp() {
             )}
             {uahRate ? <span className="text-gray-500">курс {Number(uahRate).toFixed(2)}</span> : null}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <nav className="flex items-center gap-0.5 rounded-lg bg-gray-100 p-0.5 md:hidden" aria-label="Розділи порталу">
-              {sectionBtn('orders', 'Замовлення', true)}
-              {sectionBtn('settlements', 'Звірка', true)}
-              {sectionBtn('profile', 'Профіль', true)}
-            </nav>
-            <span className="md:hidden">{logoutBtn(true)}</span>
-            {currencySwitch}
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <a
+              href="https://olimp-auto.biz/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden whitespace-nowrap rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50 md:inline-flex"
+            >
+              Сайт запчастин
+            </a>
+            <a
+              href="https://www.fuchs.com/ua/uk/pidbir-olivi/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden whitespace-nowrap rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50 md:inline-flex"
+            >
+              Підбір оливи
+            </a>
+            <div className="flex items-center gap-2">
+              {currencySwitch}
+              {cartBtn}
+            </div>
           </div>
         </div>
       </header>
+        {mobileMenuOpen ? (
+          <div className="fixed inset-0 z-[60] md:hidden">
+            <button type="button" className="absolute inset-0 bg-stone-900/40" aria-label="Закрити меню" onClick={() => setMobileMenuOpen(false)} />
+            <div role="dialog" aria-label="Меню порталу" className="absolute inset-x-3 top-3 rounded-2xl bg-white p-2 shadow-xl">
+              <button
+                type="button"
+                className="block w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-gray-900 hover:bg-gray-50"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setView('products');
+                  setMobileSmartPanelOpen(true);
+                }}
+              >
+                Каталог
+              </button>
+              {[
+                ['orders', 'Замовлення'],
+                ['settlements', 'Звірка'],
+                ['profile', 'Профіль'],
+              ].map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`block w-full rounded-xl px-3 py-3 text-left text-sm font-medium hover:bg-gray-50 ${view === id ? 'text-indigo-700' : 'text-gray-900'}`}
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setView(id);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+              <a href="https://olimp-auto.biz/" target="_blank" rel="noopener noreferrer" className="block rounded-xl px-3 py-3 text-sm font-medium text-indigo-700 hover:bg-indigo-50" onClick={() => setMobileMenuOpen(false)}>
+                Сайт запчастин
+              </a>
+              <a href="https://www.fuchs.com/ua/uk/pidbir-olivi/" target="_blank" rel="noopener noreferrer" className="block rounded-xl px-3 py-3 text-sm font-medium text-indigo-700 hover:bg-indigo-50" onClick={() => setMobileMenuOpen(false)}>
+                Підбір оливи
+              </a>
+              <button
+                type="button"
+                className="block w-full rounded-xl px-3 py-3 text-left text-sm font-medium text-rose-700 hover:bg-rose-50"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  logout();
+                }}
+              >
+                Вийти
+              </button>
+            </div>
+          </div>
+        ) : null}
 
       <div className="max-w-7xl mx-auto">
         {view === 'products' && (
           <>
           <PortalNewsNotice />
-          <div className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl border border-stone-200 bg-white px-3 py-2">
+          <div className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl border border-stone-200 bg-white py-2 pl-11 pr-3 md:px-3">
             <FilterToggle
               checked={showOnlyInStock}
               onChange={(value) => {
@@ -1417,14 +1532,11 @@ function PortalApp() {
               onChange={setListQuery}
               className="w-full sm:w-auto sm:min-w-[12rem] sm:flex-1"
             />
-            <PackSizeFilter value={packBucket} onChange={setPackBucket} />
-            <button
-              type="button"
-              className="rounded-xl bg-indigo-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-800"
-              onClick={() => setIsCartVisible(true)}
-            >
-              Кошик{cart.length ? ` · ${cart.length}` : ''}
-            </button>
+            <CatalogFilters
+              category={selectedCategory}
+              value={catalogFilters}
+              onChange={setCatalogFilters}
+            />
           </div>
           </>
         )}
@@ -1699,10 +1811,10 @@ function PortalApp() {
                     : []
                 }
           />
-              {hasMore && !isFetchingProducts && (
+              {(phraseHasMore || hasMore) && !isFetchingProducts && (
                 <div className="text-center mt-4">
                   <button
-                    onClick={handleLoadMore}
+                    onClick={phraseHasMore ? handleLoadMorePhrase : handleLoadMore}
                     disabled={isLoadingMore}
                     className="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
                   >

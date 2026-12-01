@@ -199,7 +199,9 @@ async function loadAllCaches() {
           if (data.synonyms && Array.isArray(data.synonyms)) {
             data.synonyms.forEach((syn) => {
               const normalizedSyn = normalizeArticle(syn);
+              if (!normalizedSyn || normalizedSyn === normalizedId) return;
               const synKey = `${brandKey}__${normalizedSyn}`;
+              if (synKey === key) return;
               productMasterDataCache.set(synKey, { ...row, _isSynonym: true });
             });
           }
@@ -281,6 +283,18 @@ async function resolveProductMasterFirestoreId(brand, article) {
 function defaultProductMasterDocId(displayBrand, articleNorm) {
   const b = str(displayBrand, 120).replace(/\s{2,}/g, " ").trim();
   return `${b}__${articleNorm}`;
+}
+
+async function listProductMasterCards() {
+  await loadAllCaches();
+  const byDoc = new Map();
+  for (const row of productMasterDataCache.values()) {
+    const docId = row?._masterFirestoreId;
+    if (!docId) continue;
+    const prev = byDoc.get(docId);
+    if (!prev || (prev._isSynonym && !row._isSynonym)) byDoc.set(docId, row);
+  }
+  return [...byDoc.values()].map((row) => stripMasterCacheInternalFields(row));
 }
 
 /**
@@ -584,6 +598,7 @@ module.exports = {
   defaultProductMasterDocId,
   findCanonicalArticleByAnyFormat,
   clearMasterDataCache,
+  listProductMasterCards,
   categoryListKey,
   syncCatalogCategoriesForMaster,
   _getProductMasterDataCache: () => productMasterDataCache,
