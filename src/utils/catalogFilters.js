@@ -70,18 +70,18 @@ function profileIds(profiles, category) {
 export function systemsForFilter(systemsMap, preferredIds, { expanded = false, activeSystem = "" } = {}) {
   const known = Object.keys(systemsMap);
   const preferred = (Array.isArray(preferredIds) ? preferredIds : []).filter((id) => systemsMap[id]);
-  const pinned = activeSystem && systemsMap[activeSystem] ? [activeSystem] : [];
-  const head = [];
-  preferred.forEach((id) => { if (!head.includes(id)) head.push(id); });
-  pinned.forEach((id) => { if (!head.includes(id)) head.push(id); });
+  const ordered = [];
+  preferred.forEach((id) => { if (!ordered.includes(id)) ordered.push(id); });
+  known.forEach((id) => { if (!ordered.includes(id)) ordered.push(id); });
 
   if (!preferred.length || expanded) {
-    const rest = known.filter((id) => !head.includes(id));
-    return { systems: [...head, ...rest], hasMore: false };
+    return { systems: ordered, hasMore: false };
   }
 
+  const visible = [...preferred];
+  if (activeSystem && systemsMap[activeSystem] && !visible.includes(activeSystem)) visible.push(activeSystem);
   return {
-    systems: head,
-    hasMore: known.some((id) => !head.includes(id)),
+    systems: visible,
+    hasMore: ordered.length > visible.length,
   };
 }
