@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const ExcelJS = require("exceljs");
-const { rowsFromProducts, buildClientPriceWorkbook, euroPrice } = require("./clientPriceSheet");
+const { rowsFromProducts, buildClientPriceWorkbook, euroPrice, ORDER_FILL } = require("./clientPriceSheet");
 
 function product(brand, id, name, stock, prices, reserved = 0) {
   return {
@@ -69,5 +69,9 @@ test("бланк excel має шапку, суми і формулу рядка"
   assert.equal(ws.getCell("F3").value, 525);
   assert.equal(ws.getCell("G3").value, 6);
   assert.equal(ws.getCell("D3").value, null);
+  assert.equal(ws.getCell("D1").fill.fgColor.argb, ORDER_FILL.fgColor.argb);
+  assert.equal(ws.getCell("D2").fill.fgColor.argb, ORDER_FILL.fgColor.argb);
+  assert.equal(ws.getCell("D3").fill.fgColor.argb, ORDER_FILL.fgColor.argb);
+  assert.equal(ws.getCell("E3").fill?.fgColor?.argb, undefined);
   assert.equal(ws.getCell("H3").value.formula, "D3*E3");
 });

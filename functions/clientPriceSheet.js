@@ -6,6 +6,15 @@ const ExcelJS = require("exceljs");
 
 const VALID_PRICE_TYPES = ["роздріб", "ціна 1", "ціна 2", "ціна 3", "ціна опт"];
 const WAREHOUSE_SUPPLIER = "Мій склад";
+const ORDER_FILL = {
+  type: "pattern",
+  pattern: "solid",
+  fgColor: { argb: "FFFFF2CC" },
+};
+
+function paintOrderCell(cell) {
+  cell.fill = ORDER_FILL;
+}
 
 function findRule(pricingRules, type, brand, id, supplier) {
   if (!pricingRules || !Array.isArray(pricingRules.rules)) return null;
@@ -145,6 +154,7 @@ async function buildClientPriceWorkbook(rows, { formedOn } = {}) {
   ];
   ws.addRow(header);
   ws.getRow(1).font = { bold: true };
+  paintOrderCell(ws.getCell("D1"));
 
   const last = rows.length ? rows.length + 2 : 2;
   const sumRow = ws.addRow([null, null, null, null, null, null, null, null]);
@@ -157,6 +167,7 @@ async function buildClientPriceWorkbook(rows, { formedOn } = {}) {
   }
   sumRow.getCell(4).numFmt = "0";
   sumRow.getCell(8).numFmt = "0.00";
+  paintOrderCell(sumRow.getCell(4));
 
   rows.forEach((row, index) => {
     const excelRow = index + 3;
@@ -170,6 +181,7 @@ async function buildClientPriceWorkbook(rows, { formedOn } = {}) {
       row.stock,
       { formula: `D${excelRow}*E${excelRow}` },
     ]);
+    paintOrderCell(added.getCell(4));
     added.getCell(5).numFmt = "0.00";
     added.getCell(6).numFmt = "0.00";
     added.getCell(7).numFmt = "0";
@@ -183,6 +195,7 @@ async function buildClientPriceWorkbook(rows, { formedOn } = {}) {
 module.exports = {
   VALID_PRICE_TYPES,
   euroPrice,
+  ORDER_FILL,
   rowsFromProducts,
   sortPriceRows,
   kyivStamp,
