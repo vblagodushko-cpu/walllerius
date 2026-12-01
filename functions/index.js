@@ -2093,6 +2093,7 @@ try { Object.assign(exports, require("./ukrsklad")); } catch (e) { logger.warn("
 try { Object.assign(exports, require("./settlements")); } catch (e) { logger.warn("settlements module not found", String(e)); }
 try { Object.assign(exports, require("./warehouse")); } catch (e) { logger.warn("warehouse module not found", String(e)); }
 try { Object.assign(exports, require("./adminExport")); } catch (e) { logger.warn("adminExport module not found", String(e)); }
+try { Object.assign(exports, require("./clientPriceList")); } catch (e) { logger.warn("clientPriceList module not found", String(e)); }
 try { Object.assign(exports, require("./aiEnrichment")); } catch (e) { logger.warn("aiEnrichment module not found", String(e)); }
 try { Object.assign(exports, require("./masterDataExcel")); } catch (e) { logger.warn("masterDataExcel module not found", String(e)); }
 try { Object.assign(exports, require("./ukrIngest")); } catch (e) { logger.warn("ukrIngest module not found", String(e)); }

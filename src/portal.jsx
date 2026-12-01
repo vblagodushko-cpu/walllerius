@@ -17,6 +17,7 @@ import OrderHistory from './OrderHistory.jsx';
 import SettlementsPage from './SettlementsPage.jsx';
 import { logger } from './utils/logger.js';
 import useDebouncedValue from './admin/hooks/useDebouncedValue.js';
+import ClientPriceDownload from './components/ClientPriceDownload.jsx';
 import {
   isWarehouseLine,
   getCartLineStock,
@@ -137,6 +138,8 @@ function ProfileTab({ client, user, onChangePassword, changing }) {
           Пароль використовується для входу в портал (логін — ваш номер телефону у форматі 050XXXXXXX).
         </p>
       </div>
+
+      <ClientPriceDownload />
 
       <form onSubmit={submit} className="bg-white p-6 rounded-lg shadow-md">
         <h3 className="text-lg font-semibold mb-3">Змінити пароль</h3>
