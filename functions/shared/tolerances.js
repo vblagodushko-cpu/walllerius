@@ -1,3 +1,5 @@
+const { canonicalFromAlias, codesBySystem } = require("./toleranceResolve.cjs");
+
 const TOLERANCE_SYSTEMS = {
   ACEA: {
     label: "ACEA",
@@ -20,18 +22,18 @@ const TOLERANCE_SYSTEMS = {
   JASO: {
     label: "JASO",
     aliases: ["JASO"],
-    options: ["MA", "MA2", "MB", "DH-1", "DH-2", "DL-1", "FD"],
-    codePattern: /^(?:MA2?|MB|D[HL]-\d|FD)$/i,
+    options: ["MA", "MA2", "MB", "DH-1", "DH-2", "DL-1", "FD", "GLV-1"],
+    codePattern: /^(?:MA2?|MB|D[HL]-\d|FD|GLV-1)$/i,
   },
   MB: {
     label: "Mercedes-Benz",
-    aliases: ["MB", "MB APPROVAL", "MERCEDES", "MERCEDES-BENZ", "MERCEDES BENZ"],
+    aliases: ["MB", "MB APPROVAL", "MB-APPROVAL", "MERCEDES", "MERCEDES-BENZ", "MERCEDES BENZ"],
     options: [
       "226.5", "229.1", "229.3", "229.5", "229.31", "229.51", "229.52", "229.61",
       "235.0", "235.7", "236.14", "236.15", "236.17",
       "325.0", "325.3", "325.5", "325.6",
     ],
-    codePattern: /^(?:2(?:25|26|29|35|36)\.\d{1,2})$/i,
+    codePattern: /^(?:2(?:2[69]|3[569])\.\d{1,2}|345\.0)$/i,
   },
   VW: {
     label: "Volkswagen",
@@ -41,13 +43,13 @@ const TOLERANCE_SYSTEMS = {
       "506.00", "506.01", "507.00", "508.00", "509.00", "511", "511.00",
       "G11", "G12", "G12++", "G13", "TL-774", "774-G", "774-J", "774-L",
     ],
-    codePattern: /^(?:50\d\.\d{2}|511(?:\.00)?|G\d{2}\+{0,2}|TL-?774(?:-[A-Z])?|774-[A-Z])$/i,
+    codePattern: /^(?:50\d\.\d{2}|501\.50|511(?:\.00)?|G\d{5,6}[A-Z]?|G50|G51|TL\d{3,5}|G\d{2}\+{0,2}|TL-?774(?:-[A-Z])?|774-[A-Z])$/i,
   },
   BMW: {
     label: "BMW",
     aliases: ["BMW", "BMW LONGLIFE", "LONGLIFE"],
     options: ["LL-01", "LL-01FE", "LL-04", "LL-12FE", "LL-14FE+", "LL-17FE+"],
-    codePattern: /^(?:LL-?\d{2}(?:FE\+?)?)$/i,
+    codePattern: /^(?:LL-?\d{2}(?:FE\+?)?|G3)$/i,
   },
   RENAULT: {
     label: "Renault",
@@ -57,9 +59,15 @@ const TOLERANCE_SYSTEMS = {
   },
   FORD: {
     label: "Ford",
-    aliases: ["FORD", "WSS"],
+    aliases: ["FORD", "WSS", "MERCON"],
     options: ["WSS-M2C913-C", "WSS-M2C913-D", "WSS-M2C948-B", "WSS-M2C950-A", "WSS-M2C934-B"],
-    codePattern: /^(?:WSS-)?M2C\d{3,4}-?[A-Z]?$/i,
+    codePattern: /^(?:WSS-M2C\d{3,4}-[A-Z]\d?|MERCON(?:-[A-Z]+)?)$/i,
+  },
+  PORSCHE: {
+    label: "Porsche",
+    aliases: ["PORSCHE"],
+    options: ["A40", "C20", "C30", "C40"],
+    codePattern: /^(?:A40|C20|C30|C40)$/i,
   },
   GM: {
     label: "GM / Opel",
@@ -100,13 +108,23 @@ const TOLERANCE_SYSTEMS = {
 };
 
 const TOLERANCE_FILTER_PROFILES = {
-  "Оливи моторні": ["ACEA", "API", "ILSAC", "JASO", "MB", "VW", "BMW", "RENAULT", "FORD", "GM"],
-  "Оливи трансмісійні": ["API", "ZF", "MAN", "MB", "VW", "FORD", "GM"],
+  "Оливи моторні": ["ACEA", "API", "ILSAC", "JASO", "MB", "VW", "BMW", "PORSCHE", "RENAULT", "FORD", "GM"],
+  "Оливи трансмісійні": ["API", "ZF", "MAN", "MB", "VW", "BMW", "FORD", "GM"],
   "Гальмівні та гідравлічні рідини": ["DOT", "ISO", "SAE", "VW", "MB"],
   "Охолоджуючі рідини": ["VW", "MB", "BMW", "GM", "FORD", "ASTM", "BS"],
 };
 
+Object.entries(codesBySystem()).forEach(([system, codes]) => {
+  const options = TOLERANCE_SYSTEMS[system]?.options;
+  if (!options) return;
+  codes.forEach((code) => {
+    if (!options.includes(code)) options.push(code);
+  });
+});
+
 function canonicalCode(system, rawCode) {
+  const fromAlias = canonicalFromAlias(system, rawCode);
+  if (fromAlias) return fromAlias;
   const code = String(rawCode || "")
     .trim()
     .toUpperCase()

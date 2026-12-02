@@ -1,0 +1,51 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { toleranceTagsForQuery, canonicalFromAlias, choicesFor } = require("./shared/toleranceResolve.cjs");
+const { normalizeToleranceTags } = require("./shared/tolerances");
+const { matchMasterPhrase } = require("./articleKey");
+
+test("номер тари VAG зводиться до тега групи", () => {
+  assert.deepEqual(toleranceTagsForQuery("g052182a2"), ["VW:G052182"]);
+  assert.deepEqual(toleranceTagsForQuery("G 052 182 A2"), ["VW:G052182"]);
+  assert.deepEqual(toleranceTagsForQuery("G052182A1/A2"), ["VW:G052182"]);
+  assert.equal(canonicalFromAlias("VW", "G 052 182 A2"), "G052182");
+});
+
+test("G 052 145 A1 і A2 лишаються різними оливами", () => {
+  assert.deepEqual(toleranceTagsForQuery("G052145A1"), ["VW:G052145X"]);
+  assert.deepEqual(toleranceTagsForQuery("G 052 145 A2"), ["VW:G052145Y"]);
+});
+
+test("номер іншого бренда веде на допуск тієї самої оливи", () => {
+  assert.ok(toleranceTagsForQuery("83222305397").includes("VW:G055162"));
+  assert.ok(toleranceTagsForQuery("MB-APPROVAL 236.17").includes("MB:236.17"));
+  assert.ok(toleranceTagsForQuery("WSSM2C948B").includes("FORD:WSS-M2C948-B"));
+  assert.ok(toleranceTagsForQuery("WSS-M2C218-A1").includes("FORD:WSS-M2C218-A1"));
+  assert.deepEqual(toleranceTagsForQuery("WSSM2C218"), []);
+  assert.ok(toleranceTagsForQuery("ZF000722").includes("ZF:TE-ML-02B"));
+  assert.ok(toleranceTagsForQuery("999.917.080.00").includes("ZF:TE-ML-11"));
+  assert.ok(toleranceTagsForQuery("83222413512").includes("BMW:G3"));
+});
+
+test("коробка показує групи VAG, моторна — ні", () => {
+  const gear = choicesFor("VW").filter((choice) => choice.kind === "gear").map((choice) => choice.group);
+  assert.ok(gear.includes("МКПП"));
+  assert.ok(gear.includes("DSG"));
+  assert.ok(gear.includes("АКПП"));
+  assert.equal(choicesFor("VW").some((choice) => choice.kind === "engine" && choice.group), false);
+});
+
+test("тег з номером тари зберігається без суфікса", () => {
+  assert.deepEqual(normalizeToleranceTags(["VW:G 052 182 A2"]), ["VW:G052182"]);
+  assert.deepEqual(normalizeToleranceTags(["FORD:WSS-M2C218-A1"]), ["FORD:WSS-M2C218-A1"]);
+});
+
+test("пошук майстра знаходить оливу за номером запчастини", () => {
+  const cards = [
+    { brand: "FUCHS", id: "FFL-2", correctName: "TITAN FFL-2", toleranceTags: ["VW:G052182"] },
+    { brand: "CASTROL", id: "OTHER", correctName: "EDGE", toleranceTags: ["VW:504.00"] },
+  ];
+  assert.deepEqual(matchMasterPhrase(cards, "g052182a2").hits.map((item) => item.id), ["FFL-2"]);
+  assert.deepEqual(matchMasterPhrase(cards, "fuchs G 052 182 A2").hits.map((item) => item.id), ["FFL-2"]);
+  assert.deepEqual(matchMasterPhrase(cards, "castrol G 052 182").hits.map((item) => item.id), []);
+});

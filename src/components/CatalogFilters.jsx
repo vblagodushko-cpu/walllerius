@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { PACK_BUCKETS } from "../utils/packFilter.js";
-import { TOLERANCE_SYSTEMS, buildToleranceTag, toleranceFilterChoices } from "../utils/tolerances.js";
+import { TOLERANCE_SYSTEMS, buildToleranceTag, groupToleranceChoices, toleranceFilterChoices } from "../utils/tolerances.js";
 import { VISCOSITY_SYSTEMS, COMMON_SAE_GRADES, buildViscosityTag } from "../utils/viscosities.js";
 import {
   catalogFilterCount,
@@ -81,11 +81,20 @@ function FilterSection({ title, systems, systemLabels, caption, activeSystem, on
         ) : null}
       </div>
       {activeSystem && items.length ? (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {items.map((item) => (
-            <Choice key={item.id} title={item.title} emphasis={item.emphasis} active={sameTag(item.id, activeCode)} onClick={() => onCode(item.id)}>
-              {item.label}
-            </Choice>
+        <div className="mt-2 space-y-2">
+          {groupToleranceChoices(items).map((group) => (
+            <div key={group.name || "codes"}>
+              {group.name ? (
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-stone-400">{group.name}</p>
+              ) : null}
+              <div className="flex flex-wrap gap-1.5">
+                {group.choices.map((item) => (
+                  <Choice key={item.id} title={item.title} emphasis={item.emphasis} active={sameTag(item.id, activeCode)} onClick={() => onCode(item.id)}>
+                    {item.label}
+                  </Choice>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       ) : null}
@@ -147,7 +156,10 @@ export default function CatalogFilters({ category, value, onChange }) {
     expanded: expandViscosity,
     activeSystem: viscosityActive.system,
   });
-  const toleranceView = systemsForFilter(TOLERANCE_SYSTEMS, toleranceProfileIds(category), {
+  const toleranceSystems = Object.fromEntries(
+    Object.entries(TOLERANCE_SYSTEMS).filter(([id]) => toleranceFilterChoices(id, category).length)
+  );
+  const toleranceView = systemsForFilter(toleranceSystems, toleranceProfileIds(category), {
     expanded: expandTolerance,
     activeSystem: toleranceActive.system,
   });

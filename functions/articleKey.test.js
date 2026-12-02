@@ -37,11 +37,13 @@ test("фраза шукає бренд разом із в’язкістю аб�
     { brand: "ARAL", id: "AR-1", correctName: "HighTronic", viscosityTags: ["SAE:5W-30"], pack: "5 л" },
     { brand: "ARAL", id: "AR-2", correctName: "HighTronic", viscosityTags: ["SAE:5W-40"] },
     { brand: "FUCHS", id: "FU-1", correctName: "TITAN GT1", tolerances: "VW 507.00", toleranceTags: ["VW:507.00"] },
+    { brand: "FUCHS", id: "FU-DSG", correctName: "TITAN FFL-2", toleranceTags: ["VW:G052182"] },
     { brand: "FUCHS", id: "FU-2", correctName: "TITAN", tolerances: "VW 504.00" },
   ];
   assert.deepEqual(matchMasterPhrase(cards, "aral 5w-30").hits.map((item) => item.id), ["AR-1"]);
   assert.deepEqual(matchMasterPhrase(cards, "fuchs 507").hits.map((item) => item.id), ["FU-1"]);
+  assert.deepEqual(matchMasterPhrase(cards, "g052182a2").hits.map((item) => item.id), ["FU-DSG"]);
   const page = matchMasterPhrase(cards, "fuchs", { limit: 1, offset: 1 });
-  assert.equal(page.total, 2);
+  assert.equal(page.total, 3);
   assert.deepEqual(page.hits.map((item) => item.id), ["FU-2"]);
 });

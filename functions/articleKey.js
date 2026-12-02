@@ -1,3 +1,5 @@
+const { matchingKeys, toleranceTagsForQuery } = require("./shared/toleranceResolve.cjs");
+
 /**
  * Ключ порівняння артикула: без пробілів, дефісів і крапок.
  * Збережений id товару не змінюється.
@@ -109,8 +111,12 @@ function cardFragments(card) {
   return values.flatMap((value) => fieldFragments(value));
 }
 
-function tokenHits(token, fragments) {
-  return fragments.some((fragment) => fragment === token || (token.length >= 3 && fragment.startsWith(token)));
+function tokenHits(token, fragments, card) {
+  if (fragments.some((fragment) => fragment === token || (token.length >= 3 && fragment.startsWith(token)))) return true;
+  const tags = toleranceTagsForQuery(token);
+  if (!tags.length) return false;
+  const have = new Set((Array.isArray(card?.toleranceTags) ? card.toleranceTags : []).map((tag) => String(tag).toUpperCase()));
+  return tags.some((tag) => have.has(tag));
 }
 
 function matchMasterPhrase(cards, query, options = {}) {
@@ -123,7 +129,11 @@ function matchMasterPhrase(cards, query, options = {}) {
     const id = String(card?.id || "").trim();
     if (!id) continue;
     const fragments = cardFragments(card);
-    if (!tokens.every((token) => tokenHits(token, fragments))) continue;
+    const have = new Set((Array.isArray(card?.toleranceTags) ? card.toleranceTags : []).map((tag) => String(tag).toUpperCase()));
+    const tagHit = toleranceTagsForQuery(query).some((tag) => have.has(tag));
+    const keys = tagHit ? matchingKeys(query) : [];
+    const covered = (token) => keys.some((key) => key.includes(String(token).toUpperCase()));
+    if (!tokens.every((token) => tokenHits(token, fragments, card) || covered(token))) continue;
     hits.push({
       brand: String(card?.brand || "").trim(),
       id,
