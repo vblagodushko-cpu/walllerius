@@ -1,0 +1,286 @@
+/**
+ * Групи допусків і пошукові імена номерів запчастин.
+ * Номер не стає окремим тегом: запит зводиться до тега кнопки.
+ */
+const CHOICES = {
+  VW: [
+    { id: "501.01", label: "501.01", kind: "engine", codes: ["501.01"] },
+    { id: "502.00/505.00", label: "502.00/505.00", kind: "engine", codes: ["502.00", "505.00"] },
+    { id: "503/506", label: "503/506", kind: "engine", title: "503.00, 503.01, 506.00, 506.01", codes: ["503.00", "503.01", "506.00", "506.01"] },
+    { id: "504.00/507.00", label: "504.00/507.00", kind: "engine", codes: ["504.00", "507.00"] },
+    { id: "505.01", label: "505.01", kind: "engine", codes: ["505.01"] },
+    { id: "508.00/509.00", label: "508.00/509.00", kind: "engine", codes: ["508.00", "509.00"] },
+    { id: "511.00", label: "511.00", kind: "engine", codes: ["511.00", "511"] },
+    { id: "G11/774-C", label: "G11/774-C", kind: "coolant", codes: ["G11", "774-C", "TL-774-C"] },
+    { id: "G12/774-D", label: "G12/774-D", kind: "coolant", codes: ["G12", "774-D", "TL-774-D"] },
+    { id: "G12+/774-F", label: "G12+/774-F", kind: "coolant", codes: ["G12+", "774-F", "TL-774-F"] },
+    { id: "G12++/774-G", label: "G12++/774-G", kind: "coolant", codes: ["G12++", "774-G", "TL-774-G"] },
+    { id: "G13/774-J", label: "G13/774-J", kind: "coolant", codes: ["G13", "774-J", "TL-774-J"] },
+    { id: "G12evo/774-L", label: "G12evo/774-L", kind: "coolant", codes: ["G12EVO", "774-L", "TL-774-L"] },
+
+    { id: "G052171", label: "G 052 171", kind: "gear", group: "МКПП", title: "TL 521 71", codes: ["G052171"], aliases: ["TL52171"] },
+    { id: "G052178", label: "G 052 178", kind: "gear", group: "МКПП", title: "TL 521 78", codes: ["G052178"], aliases: ["TL52178"] },
+    { id: "G052512", label: "G 052 512", kind: "gear", group: "МКПП", title: "TL 525 12, також сухий DSG", codes: ["G052512"], aliases: ["TL52512"] },
+    { id: "G052527", label: "G 052 527", kind: "gear", group: "МКПП", title: "TL 525 27", codes: ["G052527"], aliases: ["TL52527"] },
+    { id: "G052726", label: "G 052 726", kind: "gear", group: "МКПП", title: "TL 726, разом G 055 726, G 060 726, G 070 726", codes: ["G052726", "G055726", "G060726", "G070726"], aliases: ["TL726"] },
+    { id: "G052911", label: "G 052 911", kind: "gear", group: "МКПП", title: "VW 501.50", codes: ["G052911", "501.50"], aliases: ["50150"] },
+    { id: "G005000", label: "G 005 000", kind: "gear", group: "МКПП", title: "G 005 000 05 і G 005 000 20", codes: ["G005000"], aliases: ["G00500005", "G00500020"] },
+
+    { id: "G052145X", label: "G 052 145 X", kind: "gear", group: "Мости", title: "TL 521 45-X, тара A1", codes: ["G052145X"], aliases: ["G052145A1", "TL52145X"] },
+    { id: "G052145Y", label: "G 052 145 Y", kind: "gear", group: "Мости", title: "TL 521 45-Y, тара A2", codes: ["G052145Y"], aliases: ["G052145A2", "TL52145Y"] },
+    { id: "G052190", label: "G 052 190", kind: "gear", group: "Мости", title: "TL 521 90, разом G 055 190", codes: ["G052190", "G055190"], aliases: ["TL52190"] },
+    { id: "G50", label: "G50 / G51", kind: "gear", group: "Мости", codes: ["G50", "G51"] },
+    { id: "TL727", label: "TL 727", kind: "gear", group: "Мости", title: "Стара гіпоїдна, не TL 726", codes: ["TL727"] },
+
+    { id: "G052182", label: "G 052 182", kind: "gear", group: "DSG", title: "TL 52 182, мокре 6-ст. DSG", codes: ["G052182"], aliases: ["TL52182"] },
+    { id: "G055529", label: "G 055 529", kind: "gear", group: "DSG", title: "TL 52 529-C", codes: ["G055529"], aliases: ["TL52529", "TL52529C"] },
+    { id: "G055524", label: "G 055 524", kind: "gear", group: "DSG", title: "Разом G 052 524", codes: ["G055524", "G052524"], aliases: ["97109430702A", "00004321044"] },
+    { id: "G053013", label: "G 053 013", kind: "gear", group: "DSG", codes: ["G053013"], aliases: ["83222433157"] },
+
+    { id: "G052162", label: "G 052 162", kind: "gear", group: "АКПП", title: "TL 521 62", codes: ["G052162"], aliases: ["TL52162", "83222220442", "83229407807", "99991754700"] },
+    { id: "G052990", label: "G 052 990", kind: "gear", group: "АКПП", title: "Разом G 055 025", codes: ["G052990", "G055025"] },
+    { id: "G055005", label: "G 055 005", kind: "gear", group: "АКПП", codes: ["G055005"] },
+    { id: "G055162", label: "G 055 162", kind: "gear", group: "АКПП", title: "Разом G 060 162", codes: ["G055162", "G060162"], aliases: ["83222305397", "83222289720", "83222152426"] },
+    { id: "G055540", label: "G 055 540", kind: "gear", group: "АКПП", codes: ["G055540"] },
+    { id: "G060540", label: "G 060 540", kind: "gear", group: "АКПП", title: "Разом G 053 001", codes: ["G060540", "G053001"] },
+    { id: "G052533", label: "G 052 533", kind: "gear", group: "АКПП", title: "TL 52533", codes: ["G052533"], aliases: ["TL52533"] },
+
+    { id: "G052180", label: "G 052 180", kind: "gear", group: "CVT", title: "TL 521 80", codes: ["G052180"], aliases: ["TL52180"] },
+    { id: "G052516", label: "G 052 516", kind: "gear", group: "CVT", title: "TL 525 16", codes: ["G052516"], aliases: ["TL52516"] },
+
+    { id: "G055015", label: "G 055 015", kind: "gear", group: "Роздатка", title: "Разом G 052 515 і G 055 515", codes: ["G055015", "G052515", "G055515"], aliases: ["83220397244", "83222409710", "00004330136", "00004330563"] },
+
+    { id: "G002000", label: "G 002 000", kind: "hydraulic", title: "TL 52 146", codes: ["G002000"], aliases: ["TL52146", "00004320333"] },
+    { id: "G004000", label: "G 004 000", kind: "hydraulic", title: "TL 52 146.01", codes: ["G004000"], aliases: ["TL5214601", "00004320656"] },
+    { id: "G004012", label: "G 004 012", kind: "hydraulic", codes: ["G004012"], aliases: ["00004330574"] },
+  ],
+  MB: [
+    { id: "226.5", label: "226.5", kind: "engine", codes: ["226.5"] },
+    { id: "229.1", label: "229.1", kind: "engine", codes: ["229.1"] },
+    { id: "229.3", label: "229.3", kind: "engine", codes: ["229.3"] },
+    { id: "229.5", label: "229.5", kind: "engine", codes: ["229.5"] },
+    { id: "229.31", label: "229.31", kind: "engine", codes: ["229.31"] },
+    { id: "229.51", label: "229.51", kind: "engine", codes: ["229.51"] },
+    { id: "229.52", label: "229.52", kind: "engine", codes: ["229.52"] },
+    { id: "229.61", label: "229.61", kind: "engine", codes: ["229.61"] },
+    { id: "229.71", label: "229.71", kind: "engine", codes: ["229.71"] },
+    { id: "229.72", label: "229.72", kind: "engine", codes: ["229.72"] },
+    { id: "235.0", label: "235.0", kind: "gear", group: "Мости", codes: ["235.0"] },
+    { id: "235.1", label: "235.1", kind: "gear", group: "Мости", codes: ["235.1"] },
+    { id: "235.7", label: "235.7", kind: "gear", group: "Мости", codes: ["235.7"] },
+    { id: "235.17", label: "235.17", kind: "gear", group: "Мости", codes: ["235.17"] },
+    { id: "235.73", label: "235.73", kind: "gear", group: "Мости", codes: ["235.73"] },
+    { id: "235.74", label: "235.74", kind: "gear", group: "Мости", codes: ["235.74"] },
+    { id: "236.9", label: "236.9", kind: "gear", group: "АКПП", codes: ["236.9"] },
+    { id: "236.11", label: "236.11", kind: "gear", group: "АКПП", codes: ["236.11"] },
+    { id: "236.12", label: "236.12", kind: "gear", group: "АКПП", codes: ["236.12"] },
+    { id: "236.14", label: "236.14", kind: "gear", group: "АКПП", codes: ["236.14"] },
+    { id: "236.15", label: "236.15", kind: "gear", group: "АКПП", codes: ["236.15"] },
+    { id: "236.17", label: "236.17", kind: "gear", group: "АКПП", codes: ["236.17"] },
+    { id: "236.20", label: "236.20", kind: "gear", group: "АКПП", codes: ["236.20"] },
+    { id: "236.22", label: "236.22", kind: "gear", group: "АКПП", codes: ["236.22"] },
+    { id: "236.24", label: "236.24", kind: "gear", group: "АКПП", codes: ["236.24"] },
+    { id: "236.41", label: "236.41", kind: "gear", group: "АКПП", codes: ["236.41"] },
+    { id: "236.82", label: "236.82", kind: "gear", group: "АКПП", codes: ["236.82"] },
+    { id: "239.21", label: "239.21", kind: "gear", group: "Роздатка", codes: ["239.21"] },
+    { id: "239.41", label: "239.41", kind: "gear", group: "Роздатка", codes: ["239.41"] },
+    { id: "239.71", label: "239.71", kind: "gear", group: "Роздатка", codes: ["239.71"] },
+    { id: "239.72", label: "239.72", kind: "gear", group: "Роздатка", codes: ["239.72"] },
+    { id: "325.0", label: "325.0", kind: "coolant", codes: ["325.0"] },
+    { id: "325.3", label: "325.3", kind: "coolant", codes: ["325.3"] },
+    { id: "325.5", label: "325.5", kind: "coolant", codes: ["325.5"] },
+    { id: "325.6", label: "325.6", kind: "coolant", codes: ["325.6"] },
+    { id: "345.0", label: "345.0", kind: "hydraulic", codes: ["345.0"] },
+  ],
+  BMW: [
+    { id: "LL-01", label: "LL-01", kind: "engine", codes: ["LL-01"] },
+    { id: "LL-01FE", label: "LL-01FE", kind: "engine", codes: ["LL-01FE"] },
+    { id: "LL-04", label: "LL-04", kind: "engine", codes: ["LL-04"] },
+    { id: "LL-12FE", label: "LL-12FE", kind: "engine", codes: ["LL-12FE"] },
+    { id: "LL-14FE+", label: "LL-14FE+", kind: "engine", codes: ["LL-14FE+"] },
+    { id: "LL-17FE+", label: "LL-17FE+", kind: "engine", codes: ["LL-17FE+"] },
+    { id: "LL-19FE", label: "LL-19FE", kind: "engine", codes: ["LL-19FE"] },
+    { id: "G3", label: "G3", kind: "gear", title: "83 22 2 413 512, 83 22 2 471 423, 83 22 2 460 180", codes: ["G3"], aliases: ["83222413512", "83222471423", "83222460180"] },
+  ],
+  FORD: [
+    { id: "WSS-M2C913-C", label: "WSS-M2C913-C", kind: "engine", codes: ["WSS-M2C913-C"] },
+    { id: "WSS-M2C913-D", label: "WSS-M2C913-D", kind: "engine", codes: ["WSS-M2C913-D"] },
+    { id: "WSS-M2C948-B", label: "WSS-M2C948-B", kind: "engine", codes: ["WSS-M2C948-B"] },
+    { id: "WSS-M2C950-A", label: "WSS-M2C950-A", kind: "engine", codes: ["WSS-M2C950-A"] },
+    { id: "WSS-M2C934-B", label: "WSS-M2C934-B", kind: "engine", codes: ["WSS-M2C934-B"] },
+    { id: "WSS-M2C200-D2", label: "WSS-M2C200-D2", kind: "gear", codes: ["WSS-M2C200-D2"] },
+    { id: "WSS-M2C200-C3", label: "WSS-M2C200-C3", kind: "gear", codes: ["WSS-M2C200-C3"] },
+    { id: "WSS-M2C936-A", label: "WSS-M2C936-A", kind: "gear", codes: ["WSS-M2C936-A"], aliases: ["83222147477", "83222148578", "83222148579", "83222446673", "83220440214"] },
+    { id: "WSS-M2C218-A1", label: "WSS-M2C218-A1", kind: "gear", codes: ["WSS-M2C218-A1"] },
+    { id: "WSS-M2C949-A", label: "WSS-M2C949-A", kind: "gear", codes: ["WSS-M2C949-A"] },
+    { id: "WSS-M2C933-A", label: "WSS-M2C933-A", kind: "gear", codes: ["WSS-M2C933-A"] },
+    { id: "MERCON-LV", label: "MERCON LV", kind: "gear", codes: ["MERCON-LV"] },
+    { id: "MERCON-SP", label: "MERCON SP", kind: "gear", codes: ["MERCON-SP"] },
+    { id: "MERCON-ULV", label: "MERCON ULV", kind: "gear", codes: ["MERCON-ULV"] },
+  ],
+  ZF: [
+    { id: "TE-ML-11", label: "TE-ML 11", kind: "gear", codes: ["TE-ML-11"], aliases: ["11", "ZF004743", "99991708000", "83222167666"] },
+    { id: "TE-ML-09", label: "TE-ML 09", kind: "gear", codes: ["TE-ML-09"], aliases: ["09"] },
+    { id: "TE-ML-18", label: "TE-ML 18", kind: "gear", codes: ["TE-ML-18"], aliases: ["18"] },
+    { id: "TE-ML-02B", label: "TE-ML 02B", kind: "gear", codes: ["TE-ML-02B"], aliases: ["02B", "ZF000722"] },
+    { id: "TE-ML-04D", label: "TE-ML 04D", kind: "gear", codes: ["TE-ML-04D"], aliases: ["04D"] },
+    { id: "TE-ML-14B", label: "TE-ML 14B", kind: "gear", codes: ["TE-ML-14B"], aliases: ["14B"] },
+    { id: "TE-ML-01", label: "TE-ML 01", kind: "legacy", codes: ["TE-ML-01"] },
+    { id: "TE-ML-02", label: "TE-ML 02", kind: "legacy", codes: ["TE-ML-02"] },
+    { id: "TE-ML-03", label: "TE-ML 03", kind: "legacy", codes: ["TE-ML-03"] },
+    { id: "TE-ML-04", label: "TE-ML 04", kind: "legacy", codes: ["TE-ML-04"] },
+    { id: "TE-ML-05", label: "TE-ML 05", kind: "legacy", codes: ["TE-ML-05"] },
+    { id: "TE-ML-14", label: "TE-ML 14", kind: "legacy", codes: ["TE-ML-14"] },
+    { id: "TE-ML-16", label: "TE-ML 16", kind: "legacy", codes: ["TE-ML-16"] },
+    { id: "TE-ML-17", label: "TE-ML 17", kind: "legacy", codes: ["TE-ML-17"] },
+    { id: "TE-ML-21", label: "TE-ML 21", kind: "legacy", codes: ["TE-ML-21"] },
+  ],
+  PORSCHE: [
+    { id: "A40", label: "A40", kind: "engine", codes: ["A40"] },
+    { id: "C20", label: "C20", kind: "engine", codes: ["C20"] },
+    { id: "C30", label: "C30", kind: "engine", codes: ["C30"] },
+    { id: "C40", label: "C40", kind: "engine", codes: ["C40"] },
+  ],
+  JASO: [
+    { id: "MA", label: "MA", kind: "engine", codes: ["MA"] },
+    { id: "MA2", label: "MA2", kind: "engine", codes: ["MA2"] },
+    { id: "MB", label: "MB", kind: "engine", codes: ["MB"] },
+    { id: "DH-1", label: "DH-1", kind: "engine", codes: ["DH-1"] },
+    { id: "DH-2", label: "DH-2", kind: "engine", codes: ["DH-2"] },
+    { id: "DL-1", label: "DL-1", kind: "engine", codes: ["DL-1"] },
+    { id: "FD", label: "FD", kind: "engine", codes: ["FD"] },
+    { id: "GLV-1", label: "GLV-1", kind: "engine", codes: ["GLV-1"] },
+  ],
+};
+
+const CATEGORY_KIND = {
+  "Оливи моторні": "engine",
+  "Оливи трансмісійні": "gear",
+  "Гальмівні та гідравлічні рідини": "hydraulic",
+  "Охолоджуючі рідини": "coolant",
+};
+
+const PREFIXES = ["MBAPPROVAL", "MERCEDESBENZ", "MERCEDES", "PORSCHE", "FORD", "TEML", "BMW", "WSS", "MB", "ZF"];
+
+function compactSpec(value) {
+  return String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+function tagsOf(choice, system) {
+  return choice.codes.map((code) => `${system}:${String(code).toUpperCase()}`);
+}
+
+const aliasToTags = new Map();
+
+function addAlias(raw, tags) {
+  const key = compactSpec(raw);
+  if (key.length < 3) return;
+  const list = aliasToTags.get(key) || [];
+  tags.forEach((tag) => {
+    const norm = String(tag).toUpperCase();
+    if (!list.includes(norm)) list.push(norm);
+  });
+  aliasToTags.set(key, list);
+}
+
+Object.entries(CHOICES).forEach(([system, choices]) => {
+  choices.forEach((choice) => {
+    const tags = tagsOf(choice, system);
+    addAlias(choice.id, tags);
+    addAlias(choice.label, tags);
+    choice.codes.forEach((code) => addAlias(code, tags));
+    (choice.aliases || []).forEach((alias) => addAlias(alias, tags));
+  });
+});
+
+[
+  ["81229400272", ["VW:G055540", "VW:G052162"]],
+  ["81229400275", ["VW:G055540", "VW:G052162"]],
+  ["81229407738", ["VW:G055540", "VW:G052162"]],
+  ["83220403248", ["VW:G055540", "VW:G052162"]],
+  ["83229407858", ["VW:G055540", "VW:G052162"]],
+  ["83229407859", ["VW:G055540", "VW:G052162"]],
+].forEach(([alias, tags]) => addAlias(alias, tags));
+
+function lookup(key, seen = new Set()) {
+  if (!key || seen.has(key)) return null;
+  seen.add(key);
+  if (aliasToTags.has(key)) return aliasToTags.get(key);
+  for (const prefix of PREFIXES) {
+    if (key.startsWith(prefix) && key.length > prefix.length + 2) {
+      const hit = lookup(key.slice(prefix.length), seen);
+      if (hit) return hit;
+    }
+  }
+  const suffix = key.match(/^(.*)(A1|A2|B2)$/);
+  if (suffix && aliasToTags.has(suffix[1])) return aliasToTags.get(suffix[1]);
+  return null;
+}
+
+function queryKeys(query) {
+  const raw = String(query || "").toUpperCase();
+  const parts = raw.split(/[\s,/]+/).filter(Boolean);
+  const keys = [];
+  const push = (value) => {
+    const key = compactSpec(value);
+    if (key.length >= 3 && !keys.includes(key)) keys.push(key);
+  };
+  push(raw);
+  parts.forEach(push);
+  for (let start = 0; start < parts.length; start += 1) {
+    let joined = "";
+    for (let index = start; index < parts.length && index < start + 6; index += 1) {
+      joined += parts[index];
+      push(joined);
+    }
+  }
+  return keys;
+}
+
+function matchingKeys(query) {
+  return queryKeys(query).filter((key) => lookup(key));
+}
+
+function toleranceTagsForQuery(query) {
+  const tags = new Set();
+  queryKeys(query).forEach((key) => {
+    (lookup(key) || []).forEach((tag) => tags.add(tag));
+  });
+  return [...tags];
+}
+
+function canonicalFromAlias(system, raw) {
+  const systemId = String(system || "").toUpperCase();
+  const compact = compactSpec(raw);
+  const tags = (lookup(compact) || []).filter((tag) => tag.startsWith(`${systemId}:`));
+  const exact = tags.find((tag) => compactSpec(tag.slice(systemId.length + 1)) === compact);
+  if (exact) return exact.slice(systemId.length + 1);
+  if (tags.length === 1) return tags[0].slice(systemId.length + 1);
+  return null;
+}
+
+function choicesFor(system) {
+  return CHOICES[system] || null;
+}
+
+function codesBySystem() {
+  const out = {};
+  Object.entries(CHOICES).forEach(([system, choices]) => {
+    out[system] = [...new Set(choices.flatMap((choice) => choice.codes.map((code) => String(code).toUpperCase())))];
+  });
+  return out;
+}
+
+function categoryKind(category) {
+  return CATEGORY_KIND[String(category || "").trim()] || "";
+}
+
+module.exports.CHOICES = CHOICES;
+module.exports.CATEGORY_KIND = CATEGORY_KIND;
+module.exports.choicesFor = choicesFor;
+module.exports.codesBySystem = codesBySystem;
+module.exports.categoryKind = categoryKind;
+module.exports.toleranceTagsForQuery = toleranceTagsForQuery;
+module.exports.matchingKeys = matchingKeys;
+module.exports.canonicalFromAlias = canonicalFromAlias;
+module.exports.compactSpec = compactSpec;

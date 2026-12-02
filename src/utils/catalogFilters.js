@@ -1,5 +1,5 @@
 import { PACK_BUCKETS, packMatchesBucket } from "./packFilter.js";
-import { TOLERANCE_FILTER_PROFILES, expandToleranceFilterTag } from "./tolerances.js";
+import { TOLERANCE_FILTER_PROFILES, expandToleranceFilterTag, toleranceButtonLabel } from "./tolerances.js";
 import { VISCOSITY_FILTER_PROFILES } from "./viscosities.js";
 
 export function splitTag(tag) {
@@ -49,7 +49,7 @@ export function viscosityFilterChipLabel(tag) {
 export function toleranceFilterChipLabel(tag) {
   const { system, code } = splitTag(tag);
   if (!system || !code) return "";
-  return `${system} ${code}`;
+  return toleranceButtonLabel(system, code);
 }
 
 /** null — категорію не обрано, показуємо всі системи. */

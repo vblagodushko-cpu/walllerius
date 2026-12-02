@@ -1,3 +1,13 @@
+import {
+  canonicalFromAlias,
+  categoryKind,
+  choicesFor,
+  codesBySystem,
+  toleranceTagsForQuery,
+} from "../../functions/shared/toleranceResolve.cjs";
+
+export { toleranceTagsForQuery };
+
 export const TOLERANCE_SYSTEMS = {
   ACEA: {
     label: "ACEA",
@@ -13,7 +23,7 @@ export const TOLERANCE_SYSTEMS = {
   },
   JASO: {
     label: "JASO",
-    options: ["MA", "MA2", "MB", "DH-1", "DH-2", "DL-1", "FD"],
+    options: ["MA", "MA2", "MB", "DH-1", "DH-2", "DL-1", "FD", "GLV-1"],
   },
   MB: {
     label: "Mercedes-Benz",
@@ -43,6 +53,10 @@ export const TOLERANCE_SYSTEMS = {
     label: "Ford",
     options: ["WSS-M2C913-C", "WSS-M2C913-D", "WSS-M2C948-B", "WSS-M2C950-A", "WSS-M2C934-B"],
   },
+  PORSCHE: {
+    label: "Porsche",
+    options: ["A40", "C20", "C30", "C40"],
+  },
   GM: {
     label: "GM / Opel",
     options: ["DEXOS1", "DEXOS1-GEN2", "DEXOS2", "DEXOS-D"],
@@ -69,35 +83,53 @@ export const TOLERANCE_SYSTEMS = {
   },
 };
 
-/** Кнопки фільтра порталу. У товарі лишаються окремі теги, кнопка збігається з будь-яким із codes. */
-export const VW_FILTER_CHOICES = [
-  { id: "501.01", label: "501.01", kind: "oil", codes: ["501.01"] },
-  { id: "502.00/505.00", label: "502.00/505.00", kind: "oil", codes: ["502.00", "505.00"] },
-  { id: "503/506", label: "503/506", kind: "oil", title: "503.00, 503.01, 506.00, 506.01", codes: ["503.00", "503.01", "506.00", "506.01"] },
-  { id: "504.00/507.00", label: "504.00/507.00", kind: "oil", codes: ["504.00", "507.00"] },
-  { id: "505.01", label: "505.01", kind: "oil", codes: ["505.01"] },
-  { id: "508.00/509.00", label: "508.00/509.00", kind: "oil", codes: ["508.00", "509.00"] },
-  { id: "511.00", label: "511.00", kind: "oil", codes: ["511.00", "511"] },
-  { id: "G11/774-C", label: "G11/774-C", kind: "coolant", codes: ["G11", "774-C", "TL-774-C"] },
-  { id: "G12/774-D", label: "G12/774-D", kind: "coolant", codes: ["G12", "774-D", "TL-774-D"] },
-  { id: "G12+/774-F", label: "G12+/774-F", kind: "coolant", codes: ["G12+", "774-F", "TL-774-F"] },
-  { id: "G12++/774-G", label: "G12++/774-G", kind: "coolant", codes: ["G12++", "774-G", "TL-774-G"] },
-  { id: "G13/774-J", label: "G13/774-J", kind: "coolant", codes: ["G13", "774-J", "TL-774-J"] },
-  { id: "G12evo/774-L", label: "G12evo/774-L", kind: "coolant", codes: ["G12EVO", "774-L", "TL-774-L"] },
-];
+Object.entries(codesBySystem()).forEach(([system, codes]) => {
+  const options = TOLERANCE_SYSTEMS[system]?.options;
+  if (!options) return;
+  codes.forEach((code) => {
+    if (!options.includes(code)) options.push(code);
+  });
+});
 
-const COOLANT_CATEGORIES = new Set(["Охолоджуючі рідини"]);
-const OIL_CATEGORIES = new Set(["Оливи моторні", "Оливи трансмісійні", "Гальмівні та гідравлічні рідини"]);
+/** Кнопки фільтра. У товарі лишаються окремі теги, кнопка збігається з будь-яким із codes. */
+export const VW_FILTER_CHOICES = choicesFor("VW") || [];
 
 export function toleranceFilterChoices(system, category) {
+  const catalog = choicesFor(system);
   const options = TOLERANCE_SYSTEMS[system]?.options || [];
-  if (system !== "VW") {
+  if (!catalog) {
     return options.map((code) => ({ id: code, label: code, codes: [code] }));
   }
-  const name = String(category || "").trim();
-  const kind = COOLANT_CATEGORIES.has(name) ? "coolant" : OIL_CATEGORIES.has(name) ? "oil" : "";
-  const source = kind ? VW_FILTER_CHOICES.filter((choice) => choice.kind === kind) : VW_FILTER_CHOICES;
-  return source.map((choice) => ({ id: choice.id, label: choice.label, codes: choice.codes, title: choice.title }));
+  const kind = categoryKind(category);
+  const source = kind ? catalog.filter((choice) => choice.kind === kind) : catalog;
+  return source.map((choice) => ({
+    id: choice.id,
+    label: choice.label,
+    codes: choice.codes,
+    title: choice.title,
+    group: choice.group || "",
+  }));
+}
+
+export function toleranceButtonLabel(system, code) {
+  const choice = (choicesFor(system) || []).find((item) => item.id.toUpperCase() === String(code || "").toUpperCase());
+  if (!choice) return `${system} ${code}`;
+  return `${system} ${choice.label}`;
+}
+
+/** Підписи груп над чіпами, коли груп більше однієї. */
+export function groupToleranceChoices(choices) {
+  const list = Array.isArray(choices) ? choices : [];
+  const names = new Set(list.map((choice) => choice.group).filter(Boolean));
+  if (names.size < 2) return [{ name: "", choices: list }];
+  const groups = [];
+  list.forEach((choice) => {
+    const name = choice.group || "";
+    const last = groups[groups.length - 1];
+    if (last && last.name === name) last.choices.push(choice);
+    else groups.push({ name, choices: [choice] });
+  });
+  return groups;
 }
 
 export function expandToleranceFilterTag(tag) {
@@ -106,16 +138,14 @@ export function expandToleranceFilterTag(tag) {
   if (index <= 0) return [];
   const system = raw.slice(0, index);
   const code = raw.slice(index + 1);
-  const choice = system === "VW"
-    ? VW_FILTER_CHOICES.find((item) => item.id.toUpperCase() === code)
-    : null;
+  const choice = (choicesFor(system) || []).find((item) => item.id.toUpperCase() === code);
   const codes = choice ? choice.codes : [code];
   return codes.map((item) => `${system}:${String(item).toUpperCase()}`);
 }
 
 export const TOLERANCE_FILTER_PROFILES = {
-  "Оливи моторні": ["ACEA", "API", "ILSAC", "JASO", "MB", "VW", "BMW", "RENAULT", "FORD", "GM"],
-  "Оливи трансмісійні": ["API", "ZF", "MAN", "MB", "VW", "FORD", "GM"],
+  "Оливи моторні": ["ACEA", "API", "ILSAC", "JASO", "MB", "VW", "BMW", "PORSCHE", "RENAULT", "FORD", "GM"],
+  "Оливи трансмісійні": ["API", "ZF", "MAN", "MB", "VW", "BMW", "FORD", "GM"],
   "Гальмівні та гідравлічні рідини": ["DOT", "ISO", "SAE", "VW", "MB"],
   "Охолоджуючі рідини": ["VW", "MB", "BMW", "GM", "FORD"],
 };
@@ -134,7 +164,7 @@ export function normalizeToleranceTagsInput(value) {
     if (!match) return;
     const system = match[1];
     if (!TOLERANCE_SYSTEMS[system]) return;
-    const code = match[2].trim().replace(/\s+/g, "-");
+    const code = canonicalFromAlias(system, match[2]) || match[2].trim().replace(/\s+/g, "-");
     if (!code) return;
     tags.add(`${system}:${code}`);
   });
@@ -158,14 +188,12 @@ export function toleranceSystemsForCategories(categories) {
   return preferred;
 }
 
-/** Категорія для кнопок VW: оливи і антифриз не змішуємо. */
+/** Категорія для кнопок: моторні, коробки, гідравліка й антифриз не змішуємо. */
 export function toleranceChoiceCategory(categories) {
   const names = (Array.isArray(categories) ? categories : []).map((category) => String(category || "").trim());
-  const coolant = names.some((name) => COOLANT_CATEGORIES.has(name));
-  const oil = names.some((name) => OIL_CATEGORIES.has(name));
-  if (coolant && !oil) return "Охолоджуючі рідини";
-  if (oil && !coolant) return names.find((name) => OIL_CATEGORIES.has(name)) || "";
-  return "";
+  const kinds = [...new Set(names.map((name) => categoryKind(name)).filter(Boolean))];
+  if (kinds.length !== 1) return "";
+  return names.find((name) => categoryKind(name) === kinds[0]) || "";
 }
 
 export function toleranceGroupsFromTags(tags) {

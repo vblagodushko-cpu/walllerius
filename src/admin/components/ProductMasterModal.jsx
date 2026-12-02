@@ -17,8 +17,10 @@ import {
   formatToleranceTags,
   normalizeToleranceTagsInput,
   toleranceChoiceCategory,
+  groupToleranceChoices,
   toleranceFilterChoices,
   toleranceSystemsForCategories,
+  toleranceTagsForQuery,
 } from "../../utils/tolerances.js";
 import { systemsForFilter } from "../../utils/catalogFilters.js";
 import {
@@ -54,8 +56,10 @@ function systemLabelHit(system, query) {
   return system.includes(query) || String(TOLERANCE_SYSTEMS[system]?.label || "").toUpperCase().includes(query);
 }
 
-function choiceHit(choice, query) {
+function choiceHit(choice, query, system) {
   if (!query) return true;
+  const wanted = new Set(choice.codes.map((code) => `${system}:${String(code).toUpperCase()}`));
+  if (toleranceTagsForQuery(query).some((tag) => wanted.has(tag))) return true;
   return (
     choice.label.toUpperCase().includes(query) ||
     choice.id.toUpperCase().includes(query) ||
@@ -66,7 +70,7 @@ function choiceHit(choice, query) {
 function systemMatchesQuery(system, category, query) {
   if (!query) return true;
   if (systemLabelHit(system, query)) return true;
-  return toleranceFilterChoices(system, category).some((choice) => choiceHit(choice, query));
+  return toleranceFilterChoices(system, category).some((choice) => choiceHit(choice, query, system));
 }
 
 function TolerancePicker({ categories, tagsText, onChangeText }) {
@@ -77,8 +81,14 @@ function TolerancePicker({ categories, tagsText, onChangeText }) {
   const selectedSet = useMemo(() => new Set(selected), [selected]);
   const preferred = useMemo(() => toleranceSystemsForCategories(categories), [categories]);
   const choiceCategory = useMemo(() => toleranceChoiceCategory(categories), [categories]);
+  const systemsMap = useMemo(
+    () => Object.fromEntries(
+      Object.entries(TOLERANCE_SYSTEMS).filter(([id]) => toleranceFilterChoices(id, choiceCategory).length)
+    ),
+    [choiceCategory]
+  );
   const query = search.trim().toUpperCase();
-  const view = systemsForFilter(TOLERANCE_SYSTEMS, preferred.length ? preferred : null, {
+  const view = systemsForFilter(systemsMap, preferred.length ? preferred : null, {
     expanded: expanded || Boolean(query),
     activeSystem: system,
   });
@@ -86,7 +96,7 @@ function TolerancePicker({ categories, tagsText, onChangeText }) {
   const pick = systems.includes(system) ? system : systems[0] || "";
   const showAllCodes = !query || systemLabelHit(pick, query);
   const choices = pick
-    ? toleranceFilterChoices(pick, choiceCategory).filter((choice) => showAllCodes || choiceHit(choice, query))
+    ? toleranceFilterChoices(pick, choiceCategory).filter((choice) => showAllCodes || choiceHit(choice, query, pick))
     : [];
 
   const setTags = (next) => onChangeText(formatToleranceTags(Array.from(next)));
@@ -129,7 +139,7 @@ function TolerancePicker({ categories, tagsText, onChangeText }) {
         className="mb-3 w-full sm:w-64 rounded-lg border bg-white px-3 py-2 text-sm"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        placeholder="Пошук: C3, 229.52, VW..."
+        placeholder="Пошук: G052182A2, 236.17, VW..."
       />
       <div className="flex flex-wrap gap-1.5">
         {systems.map((id) => {
@@ -161,30 +171,39 @@ function TolerancePicker({ categories, tagsText, onChangeText }) {
         ) : null}
       </div>
       {choices.length ? (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {choices.map((choice) => {
-            const tags = choice.codes.map((code) => buildToleranceTag(pick, code));
-            const onCount = tags.filter((tag) => selectedSet.has(tag)).length;
-            const allOn = onCount === tags.length;
-            const partial = onCount > 0 && !allOn;
-            return (
-              <button
-                key={choice.id}
-                type="button"
-                title={choice.title || choice.codes.join(", ")}
-                className={`rounded-full border px-2.5 py-1 text-sm ${
-                  allOn
-                    ? "border-indigo-700 bg-indigo-700 text-white"
-                    : partial
-                      ? "border-indigo-400 bg-indigo-50 text-indigo-800"
-                      : "border-slate-200 bg-white text-slate-700 hover:border-indigo-300"
-                }`}
-                onClick={() => toggleChoice(choice)}
-              >
-                {choice.label}
-              </button>
-            );
-          })}
+        <div className="mt-2 space-y-2">
+          {groupToleranceChoices(choices).map((group) => (
+            <div key={group.name || "codes"}>
+              {group.name ? (
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">{group.name}</p>
+              ) : null}
+              <div className="flex flex-wrap gap-1.5">
+                {group.choices.map((choice) => {
+                  const tags = choice.codes.map((code) => buildToleranceTag(pick, code));
+                  const onCount = tags.filter((tag) => selectedSet.has(tag)).length;
+                  const allOn = onCount === tags.length;
+                  const partial = onCount > 0 && !allOn;
+                  return (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      title={choice.title || choice.codes.join(", ")}
+                      className={`rounded-full border px-2.5 py-1 text-sm ${
+                        allOn
+                          ? "border-indigo-700 bg-indigo-700 text-white"
+                          : partial
+                            ? "border-indigo-400 bg-indigo-50 text-indigo-800"
+                            : "border-slate-200 bg-white text-slate-700 hover:border-indigo-300"
+                      }`}
+                      onClick={() => toggleChoice(choice)}
+                    >
+                      {choice.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
       ) : (
         <p className="mt-2 text-xs text-slate-500">Немає допусків за цим запитом.</p>
