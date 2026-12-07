@@ -21,7 +21,7 @@ function HeaderNav() {
   return (
     <div className="w-full bg-white border-b sticky top-0 z-40">
       <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
-        <div className="font-semibold">Project ROZA — Вхід</div>
+        <div className="font-semibold">Вхід</div>
         <nav className="text-sm space-x-4">
           <a href={PATHS.login} className="text-indigo-600 hover:underline">Вхід</a>
           <a href={PATHS.portal} className="text-gray-600 hover:underline">Портал</a>
@@ -399,7 +399,7 @@ function LoginPage() {
       
       {/* Footer */}
       <footer className="text-center text-sm text-gray-500 py-6">
-        <p>© 2025 Project ROZA. Всі права захищені.</p>
+        <p>© 2025. Всі права захищені.</p>
       </footer>
     </div>
   );
