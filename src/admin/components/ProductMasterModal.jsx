@@ -12,6 +12,7 @@ import {
   getImageFileFromClipboard,
 } from "../../utils/productImage";
 import {
+  BRAND_ORDER,
   TOLERANCE_SYSTEMS,
   buildToleranceTag,
   formatToleranceTags,
@@ -91,6 +92,7 @@ function TolerancePicker({ categories, tagsText, onChangeText }) {
   const view = systemsForFilter(systemsMap, preferred.length ? preferred : null, {
     expanded: expanded || Boolean(query),
     activeSystem: system,
+    order: BRAND_ORDER,
   });
   const systems = query ? view.systems.filter((id) => systemMatchesQuery(id, choiceCategory, query)) : view.systems;
   const pick = systems.includes(system) ? system : systems[0] || "";

@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { toleranceTagsForQuery, canonicalFromAlias, choicesFor } = require("./shared/toleranceResolve.cjs");
+const { toleranceTagsForQuery, canonicalFromAlias, choicesFor, sortChoices, BRAND_ORDER } = require("./shared/toleranceResolve.cjs");
 const { normalizeToleranceTags } = require("./shared/tolerances");
 const { matchMasterPhrase } = require("./articleKey");
 
@@ -40,6 +40,24 @@ test("коробка, антифриз і кермо не змішуються �
   assert.deepEqual(steer.map((choice) => choice.id), ["G002000", "G004000", "G004012"]);
   assert.ok(steer.every((choice) => choice.group === "Руль"));
   assert.equal(choicesFor("MB").find((choice) => choice.id === "345.0").group, "Руль");
+});
+
+test("бренди і допуски йдуть одним порядком", () => {
+  assert.deepEqual(BRAND_ORDER.slice(0, 7), ["VW", "MB", "BMW", "PORSCHE", "FORD", "GM", "RENAULT"]);
+  const vw = sortChoices(choicesFor("VW")).map((choice) => choice.group || "моторні");
+  const firstGear = vw.indexOf("МКПП");
+  assert.ok(vw.indexOf("Антифриз") < firstGear);
+  assert.ok(firstGear < vw.indexOf("DSG"));
+  assert.ok(vw.indexOf("DSG") < vw.indexOf("АКПП"));
+  assert.ok(vw.indexOf("АКПП") < vw.lastIndexOf("Руль"));
+  assert.deepEqual(
+    choicesFor("FORD").filter((choice) => choice.kind === "engine").map((choice) => choice.id),
+    ["WSS-M2C913-C", "WSS-M2C913-D", "WSS-M2C934-B", "WSS-M2C948-B", "WSS-M2C950-A"]
+  );
+  assert.deepEqual(
+    choicesFor("API").filter((choice) => choice.kind === "gear").map((choice) => choice.id),
+    ["GL-4", "GL-5", "MT-1"]
+  );
 });
 
 test("тег з номером тари зберігається без суфікса", () => {

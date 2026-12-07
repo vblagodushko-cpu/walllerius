@@ -105,26 +105,26 @@ const CHOICES = {
   FORD: [
     { id: "WSS-M2C913-C", label: "WSS-M2C913-C", kind: "engine", codes: ["WSS-M2C913-C"] },
     { id: "WSS-M2C913-D", label: "WSS-M2C913-D", kind: "engine", codes: ["WSS-M2C913-D"] },
+    { id: "WSS-M2C934-B", label: "WSS-M2C934-B", kind: "engine", codes: ["WSS-M2C934-B"] },
     { id: "WSS-M2C948-B", label: "WSS-M2C948-B", kind: "engine", codes: ["WSS-M2C948-B"] },
     { id: "WSS-M2C950-A", label: "WSS-M2C950-A", kind: "engine", codes: ["WSS-M2C950-A"] },
-    { id: "WSS-M2C934-B", label: "WSS-M2C934-B", kind: "engine", codes: ["WSS-M2C934-B"] },
-    { id: "WSS-M2C200-D2", label: "WSS-M2C200-D2", kind: "gear", codes: ["WSS-M2C200-D2"] },
     { id: "WSS-M2C200-C3", label: "WSS-M2C200-C3", kind: "gear", codes: ["WSS-M2C200-C3"] },
-    { id: "WSS-M2C936-A", label: "WSS-M2C936-A", kind: "gear", codes: ["WSS-M2C936-A"], aliases: ["83222147477", "83222148578", "83222148579", "83222446673", "83220440214"] },
+    { id: "WSS-M2C200-D2", label: "WSS-M2C200-D2", kind: "gear", codes: ["WSS-M2C200-D2"] },
     { id: "WSS-M2C218-A1", label: "WSS-M2C218-A1", kind: "gear", codes: ["WSS-M2C218-A1"] },
-    { id: "WSS-M2C949-A", label: "WSS-M2C949-A", kind: "gear", codes: ["WSS-M2C949-A"] },
     { id: "WSS-M2C933-A", label: "WSS-M2C933-A", kind: "gear", codes: ["WSS-M2C933-A"] },
+    { id: "WSS-M2C936-A", label: "WSS-M2C936-A", kind: "gear", codes: ["WSS-M2C936-A"], aliases: ["83222147477", "83222148578", "83222148579", "83222446673", "83220440214"] },
+    { id: "WSS-M2C949-A", label: "WSS-M2C949-A", kind: "gear", codes: ["WSS-M2C949-A"] },
     { id: "MERCON-LV", label: "MERCON LV", kind: "gear", codes: ["MERCON-LV"] },
     { id: "MERCON-SP", label: "MERCON SP", kind: "gear", codes: ["MERCON-SP"] },
     { id: "MERCON-ULV", label: "MERCON ULV", kind: "gear", codes: ["MERCON-ULV"] },
   ],
   ZF: [
-    { id: "TE-ML-11", label: "TE-ML 11", kind: "gear", codes: ["TE-ML-11"], aliases: ["11", "ZF004743", "99991708000", "83222167666"] },
-    { id: "TE-ML-09", label: "TE-ML 09", kind: "gear", codes: ["TE-ML-09"], aliases: ["09"] },
-    { id: "TE-ML-18", label: "TE-ML 18", kind: "gear", codes: ["TE-ML-18"], aliases: ["18"] },
     { id: "TE-ML-02B", label: "TE-ML 02B", kind: "gear", codes: ["TE-ML-02B"], aliases: ["02B", "ZF000722"] },
     { id: "TE-ML-04D", label: "TE-ML 04D", kind: "gear", codes: ["TE-ML-04D"], aliases: ["04D"] },
+    { id: "TE-ML-09", label: "TE-ML 09", kind: "gear", codes: ["TE-ML-09"], aliases: ["09"] },
+    { id: "TE-ML-11", label: "TE-ML 11", kind: "gear", codes: ["TE-ML-11"], aliases: ["11", "ZF004743", "99991708000", "83222167666"] },
     { id: "TE-ML-14B", label: "TE-ML 14B", kind: "gear", codes: ["TE-ML-14B"], aliases: ["14B"] },
+    { id: "TE-ML-18", label: "TE-ML 18", kind: "gear", codes: ["TE-ML-18"], aliases: ["18"] },
     { id: "TE-ML-01", label: "TE-ML 01", kind: "legacy", codes: ["TE-ML-01"] },
     { id: "TE-ML-02", label: "TE-ML 02", kind: "legacy", codes: ["TE-ML-02"] },
     { id: "TE-ML-03", label: "TE-ML 03", kind: "legacy", codes: ["TE-ML-03"] },
@@ -142,6 +142,7 @@ const CHOICES = {
     { id: "C40", label: "C40", kind: "engine", codes: ["C40"] },
   ],
   JASO: [
+    { id: "GLV-1", label: "GLV-1", kind: "engine", codes: ["GLV-1"] },
     { id: "MA", label: "MA", kind: "engine", codes: ["MA"] },
     { id: "MA2", label: "MA2", kind: "engine", codes: ["MA2"] },
     { id: "MB", label: "MB", kind: "engine", codes: ["MB"] },
@@ -149,9 +150,35 @@ const CHOICES = {
     { id: "DH-2", label: "DH-2", kind: "engine", codes: ["DH-2"] },
     { id: "DL-1", label: "DL-1", kind: "engine", codes: ["DL-1"] },
     { id: "FD", label: "FD", kind: "engine", codes: ["FD"] },
-    { id: "GLV-1", label: "GLV-1", kind: "engine", codes: ["GLV-1"] },
+  ],
+  API: [
+    { id: "SL", label: "SL", kind: "engine", codes: ["SL"] },
+    { id: "SM", label: "SM", kind: "engine", codes: ["SM"] },
+    { id: "SN", label: "SN", kind: "engine", codes: ["SN"] },
+    { id: "SN-PLUS", label: "SN-PLUS", kind: "engine", codes: ["SN-PLUS"] },
+    { id: "SP", label: "SP", kind: "engine", codes: ["SP"] },
+    { id: "CF", label: "CF", kind: "engine", codes: ["CF"] },
+    { id: "CF-4", label: "CF-4", kind: "engine", codes: ["CF-4"] },
+    { id: "CG-4", label: "CG-4", kind: "engine", codes: ["CG-4"] },
+    { id: "CH-4", label: "CH-4", kind: "engine", codes: ["CH-4"] },
+    { id: "CI-4", label: "CI-4", kind: "engine", codes: ["CI-4"] },
+    { id: "CJ-4", label: "CJ-4", kind: "engine", codes: ["CJ-4"] },
+    { id: "CK-4", label: "CK-4", kind: "engine", codes: ["CK-4"] },
+    { id: "FA-4", label: "FA-4", kind: "engine", codes: ["FA-4"] },
+    { id: "GL-4", label: "GL-4", kind: "gear", codes: ["GL-4"] },
+    { id: "GL-5", label: "GL-5", kind: "gear", codes: ["GL-5"] },
+    { id: "MT-1", label: "MT-1", kind: "gear", codes: ["MT-1"] },
   ],
 };
+
+const BRAND_ORDER = [
+  "VW", "MB", "BMW", "PORSCHE", "FORD", "GM", "RENAULT",
+  "ZF", "MAN",
+  "ACEA", "API", "ILSAC", "JASO",
+  "DOT", "ISO", "SAE",
+];
+
+const GROUP_ORDER = ["Антифриз", "МКПП", "Мости", "DSG", "АКПП", "CVT", "Роздатка", "Руль"];
 
 const CATEGORY_KIND = {
   "Оливи моторні": "engine",
@@ -266,9 +293,36 @@ function choicesFor(system) {
 function codesBySystem() {
   const out = {};
   Object.entries(CHOICES).forEach(([system, choices]) => {
-    out[system] = [...new Set(choices.flatMap((choice) => choice.codes.map((code) => String(code).toUpperCase())))];
+    out[system] = orderedCodes(system);
   });
   return out;
+}
+
+function orderedCodes(system) {
+  const ordered = [];
+  (CHOICES[system] || []).forEach((choice) => {
+    choice.codes.forEach((code) => {
+      const upper = String(code).toUpperCase();
+      if (!ordered.includes(upper)) ordered.push(upper);
+    });
+  });
+  return ordered;
+}
+
+function brandRank(id) {
+  const index = BRAND_ORDER.indexOf(id);
+  return index < 0 ? BRAND_ORDER.length : index;
+}
+
+function sortChoices(choices) {
+  return choices
+    .map((choice, index) => ({ choice, index }))
+    .sort((left, right) => {
+      const leftRank = GROUP_ORDER.indexOf(left.choice.group || "");
+      const rightRank = GROUP_ORDER.indexOf(right.choice.group || "");
+      return (leftRank < 0 ? -1 : leftRank) - (rightRank < 0 ? -1 : rightRank) || left.index - right.index;
+    })
+    .map((item) => item.choice);
 }
 
 function categoryKind(category) {
@@ -276,7 +330,12 @@ function categoryKind(category) {
 }
 
 module.exports.CHOICES = CHOICES;
+module.exports.BRAND_ORDER = BRAND_ORDER;
+module.exports.GROUP_ORDER = GROUP_ORDER;
 module.exports.CATEGORY_KIND = CATEGORY_KIND;
+module.exports.orderedCodes = orderedCodes;
+module.exports.brandRank = brandRank;
+module.exports.sortChoices = sortChoices;
 module.exports.choicesFor = choicesFor;
 module.exports.codesBySystem = codesBySystem;
 module.exports.categoryKind = categoryKind;

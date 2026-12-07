@@ -67,12 +67,19 @@ function profileIds(profiles, category) {
   return profiles[name];
 }
 
-export function systemsForFilter(systemsMap, preferredIds, { expanded = false, activeSystem = "" } = {}) {
+export function systemsForFilter(systemsMap, preferredIds, { expanded = false, activeSystem = "", order = null } = {}) {
   const known = Object.keys(systemsMap);
   const preferred = (Array.isArray(preferredIds) ? preferredIds : []).filter((id) => systemsMap[id]);
   const ordered = [];
   preferred.forEach((id) => { if (!ordered.includes(id)) ordered.push(id); });
   known.forEach((id) => { if (!ordered.includes(id)) ordered.push(id); });
+  if (Array.isArray(order) && order.length) {
+    const rank = (id) => {
+      const index = order.indexOf(id);
+      return index < 0 ? order.length : index;
+    };
+    ordered.sort((left, right) => rank(left) - rank(right));
+  }
 
   if (!preferred.length || expanded) {
     return { systems: ordered, hasMore: false };

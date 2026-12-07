@@ -1,4 +1,4 @@
-const { canonicalFromAlias, codesBySystem } = require("./toleranceResolve.cjs");
+const { canonicalFromAlias, orderedCodes } = require("./toleranceResolve.cjs");
 
 const TOLERANCE_SYSTEMS = {
   ACEA: {
@@ -108,18 +108,20 @@ const TOLERANCE_SYSTEMS = {
 };
 
 const TOLERANCE_FILTER_PROFILES = {
-  "Оливи моторні": ["ACEA", "API", "ILSAC", "JASO", "MB", "VW", "BMW", "PORSCHE", "RENAULT", "FORD", "GM"],
-  "Оливи трансмісійні": ["API", "ZF", "MAN", "MB", "VW", "BMW", "FORD", "GM"],
-  "Гальмівні та гідравлічні рідини": ["DOT", "ISO", "SAE", "VW", "MB"],
-  "Охолоджуючі рідини": ["VW", "MB", "BMW", "GM", "FORD", "ASTM", "BS"],
+  "Оливи моторні": ["VW", "MB", "BMW", "PORSCHE", "FORD", "GM", "RENAULT", "ACEA", "API", "ILSAC", "JASO"],
+  "Оливи трансмісійні": ["VW", "MB", "BMW", "FORD", "GM", "ZF", "MAN", "API"],
+  "Гальмівні та гідравлічні рідини": ["VW", "MB", "DOT", "ISO", "SAE"],
+  "Охолоджуючі рідини": ["VW", "MB", "BMW", "FORD", "GM", "ASTM", "BS"],
 };
 
-Object.entries(codesBySystem()).forEach(([system, codes]) => {
-  const options = TOLERANCE_SYSTEMS[system]?.options;
-  if (!options) return;
-  codes.forEach((code) => {
-    if (!options.includes(code)) options.push(code);
+Object.keys(TOLERANCE_SYSTEMS).forEach((system) => {
+  const ordered = orderedCodes(system);
+  if (!ordered.length) return;
+  const options = TOLERANCE_SYSTEMS[system].options;
+  options.forEach((code) => {
+    if (!ordered.includes(code)) ordered.push(code);
   });
+  options.splice(0, options.length, ...ordered);
 });
 
 function canonicalCode(system, rawCode) {

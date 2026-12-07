@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { PACK_BUCKETS } from "../utils/packFilter.js";
-import { TOLERANCE_SYSTEMS, buildToleranceTag, groupToleranceChoices, toleranceFilterChoices } from "../utils/tolerances.js";
+import { BRAND_ORDER, TOLERANCE_SYSTEMS, buildToleranceTag, groupToleranceChoices, toleranceFilterChoices } from "../utils/tolerances.js";
 import { VISCOSITY_SYSTEMS, COMMON_SAE_GRADES, buildViscosityTag } from "../utils/viscosities.js";
 import {
   catalogFilterCount,
@@ -162,6 +162,7 @@ export default function CatalogFilters({ category, value, onChange }) {
   const toleranceView = systemsForFilter(toleranceSystems, toleranceProfileIds(category), {
     expanded: expandTolerance,
     activeSystem: toleranceActive.system,
+    order: BRAND_ORDER,
   });
   const viscosityPick = viscosityView.systems.includes(viscositySystem)
     ? viscositySystem

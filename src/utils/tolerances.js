@@ -1,12 +1,14 @@
 import {
+  BRAND_ORDER,
   canonicalFromAlias,
   categoryKind,
   choicesFor,
-  codesBySystem,
+  orderedCodes,
+  sortChoices,
   toleranceTagsForQuery,
 } from "../../functions/shared/toleranceResolve.cjs";
 
-export { toleranceTagsForQuery };
+export { BRAND_ORDER, toleranceTagsForQuery };
 
 export const TOLERANCE_SYSTEMS = {
   ACEA: {
@@ -83,12 +85,14 @@ export const TOLERANCE_SYSTEMS = {
   },
 };
 
-Object.entries(codesBySystem()).forEach(([system, codes]) => {
-  const options = TOLERANCE_SYSTEMS[system]?.options;
-  if (!options) return;
-  codes.forEach((code) => {
-    if (!options.includes(code)) options.push(code);
+Object.keys(TOLERANCE_SYSTEMS).forEach((system) => {
+  const ordered = orderedCodes(system);
+  if (!ordered.length) return;
+  const options = TOLERANCE_SYSTEMS[system].options;
+  options.forEach((code) => {
+    if (!ordered.includes(code)) ordered.push(code);
   });
+  options.splice(0, options.length, ...ordered);
 });
 
 /** Кнопки фільтра. У товарі лишаються окремі теги, кнопка збігається з будь-яким із codes. */
@@ -101,7 +105,7 @@ export function toleranceFilterChoices(system, category) {
     return options.map((code) => ({ id: code, label: code, codes: [code] }));
   }
   const kind = categoryKind(category);
-  const source = kind ? catalog.filter((choice) => choice.kind === kind) : catalog;
+  const source = sortChoices(kind ? catalog.filter((choice) => choice.kind === kind) : catalog);
   return source.map((choice) => ({
     id: choice.id,
     label: choice.label,
@@ -143,10 +147,10 @@ export function expandToleranceFilterTag(tag) {
 }
 
 export const TOLERANCE_FILTER_PROFILES = {
-  "Оливи моторні": ["ACEA", "API", "ILSAC", "JASO", "MB", "VW", "BMW", "PORSCHE", "RENAULT", "FORD", "GM"],
-  "Оливи трансмісійні": ["API", "ZF", "MAN", "MB", "VW", "BMW", "FORD", "GM"],
-  "Гальмівні та гідравлічні рідини": ["DOT", "ISO", "SAE", "VW", "MB"],
-  "Охолоджуючі рідини": ["VW", "MB", "BMW", "GM", "FORD"],
+  "Оливи моторні": ["VW", "MB", "BMW", "PORSCHE", "FORD", "GM", "RENAULT", "ACEA", "API", "ILSAC", "JASO"],
+  "Оливи трансмісійні": ["VW", "MB", "BMW", "FORD", "GM", "ZF", "MAN", "API"],
+  "Гальмівні та гідравлічні рідини": ["VW", "MB", "DOT", "ISO", "SAE"],
+  "Охолоджуючі рідини": ["VW", "MB", "BMW", "FORD", "GM"],
 };
 
 export function buildToleranceTag(system, code) {
@@ -184,7 +188,11 @@ export function toleranceSystemsForCategories(categories) {
       if (!preferred.includes(id)) preferred.push(id);
     });
   });
-  return preferred;
+  return preferred.sort((left, right) => {
+    const leftRank = BRAND_ORDER.indexOf(left);
+    const rightRank = BRAND_ORDER.indexOf(right);
+    return (leftRank < 0 ? BRAND_ORDER.length : leftRank) - (rightRank < 0 ? BRAND_ORDER.length : rightRank);
+  });
 }
 
 /** Категорія для кнопок: моторні, коробки, гідравліка й антифриз не змішуємо. */
