@@ -108,10 +108,10 @@ const TOLERANCE_SYSTEMS = {
 };
 
 const TOLERANCE_FILTER_PROFILES = {
-  "Оливи моторні": ["VW", "MB", "BMW", "PORSCHE", "FORD", "GM", "RENAULT", "ACEA", "API", "ILSAC", "JASO"],
-  "Оливи трансмісійні": ["VW", "MB", "BMW", "FORD", "GM", "ZF", "MAN", "API"],
+  "Оливи моторні": ["VW", "MB", "BMW", "PORSCHE", "FORD", "GM", "RENAULT", "MAN", "ACEA", "API", "ILSAC", "JASO"],
+  "Оливи трансмісійні": ["VW", "MB", "BMW", "FORD", "ZF", "MAN", "API", "SAE"],
   "Гальмівні та гідравлічні рідини": ["VW", "MB", "DOT", "ISO", "SAE"],
-  "Охолоджуючі рідини": ["VW", "MB", "BMW", "FORD", "GM", "ASTM", "BS"],
+  "Охолоджуючі рідини": ["VW", "MB", "FORD", "ASTM", "BS"],
 };
 
 Object.keys(TOLERANCE_SYSTEMS).forEach((system) => {

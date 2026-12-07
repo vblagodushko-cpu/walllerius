@@ -55,9 +55,17 @@ test("бренди і допуски йдуть одним порядком", ()
     ["WSS-M2C913-C", "WSS-M2C913-D", "WSS-M2C934-B", "WSS-M2C948-B", "WSS-M2C950-A"]
   );
   assert.deepEqual(
-    choicesFor("API").filter((choice) => choice.kind === "gear").map((choice) => choice.id),
-    ["GL-4", "GL-5", "MT-1"]
+    choicesFor("API").filter((choice) => choice.kind === "gear").map((choice) => choice.group),
+    ["МКПП", "МКПП", "Мости"]
   );
+  assert.equal(choicesFor("BMW").find((choice) => choice.id === "G3").group, "Мости");
+  assert.equal(choicesFor("FORD").find((choice) => choice.id === "WSS-M2C936-A").group, "DSG");
+  assert.equal(choicesFor("FORD").find((choice) => choice.id === "MERCON-LV").group, "АКПП");
+  assert.equal(choicesFor("MAN").find((choice) => choice.id === "341").group, "МКПП");
+  assert.equal(choicesFor("MAN").find((choice) => choice.id === "M3275").kind, "engine");
+  assert.equal(choicesFor("DOT").every((choice) => choice.group === "Гальма"), true);
+  assert.equal(choicesFor("GM").every((choice) => choice.kind === "engine"), true);
+  assert.equal(choicesFor("ACEA").every((choice) => choice.kind === "engine"), true);
 });
 
 test("тег з номером тари зберігається без суфікса", () => {

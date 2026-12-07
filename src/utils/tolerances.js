@@ -147,10 +147,10 @@ export function expandToleranceFilterTag(tag) {
 }
 
 export const TOLERANCE_FILTER_PROFILES = {
-  "Оливи моторні": ["VW", "MB", "BMW", "PORSCHE", "FORD", "GM", "RENAULT", "ACEA", "API", "ILSAC", "JASO"],
-  "Оливи трансмісійні": ["VW", "MB", "BMW", "FORD", "GM", "ZF", "MAN", "API"],
+  "Оливи моторні": ["VW", "MB", "BMW", "PORSCHE", "FORD", "GM", "RENAULT", "MAN", "ACEA", "API", "ILSAC", "JASO"],
+  "Оливи трансмісійні": ["VW", "MB", "BMW", "FORD", "ZF", "MAN", "API", "SAE"],
   "Гальмівні та гідравлічні рідини": ["VW", "MB", "DOT", "ISO", "SAE"],
-  "Охолоджуючі рідини": ["VW", "MB", "BMW", "FORD", "GM"],
+  "Охолоджуючі рідини": ["VW", "MB", "FORD"],
 };
 
 export function buildToleranceTag(system, code) {
