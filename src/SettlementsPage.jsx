@@ -39,6 +39,18 @@ const kyivIso = (d) =>
     day: "2-digit",
   }).format(d);
 
+const CURRENCY_KEY = "settlementsCurrency";
+
+function readStoredCurrency() {
+  try {
+    const saved = localStorage.getItem(CURRENCY_KEY);
+    if (saved === "EUR" || saved === "UAH" || saved === "USD") return saved;
+  } catch {
+    /* приватний режим браузера */
+  }
+  return "";
+}
+
 const SettlementsPage = ({
   balances,
   client,
@@ -49,7 +61,7 @@ const SettlementsPage = ({
 }) => {
   const clientCode = String(user?.uid || "");
 
-  const [currencyFilter, setCurrencyFilter] = useState(initialCurrency || "EUR");
+  const [currencyFilter, setCurrencyFilter] = useState(() => readStoredCurrency() || initialCurrency || "EUR");
   const [dateRange, setDateRange] = useState(() => {
     const end = new Date();
     const start = new Date();
@@ -139,6 +151,14 @@ const SettlementsPage = ({
     if (!currencyNonce) return;
     setCurrencyFilter(initialCurrency || "EUR");
   }, [currencyNonce, initialCurrency]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(CURRENCY_KEY, currencyFilter);
+    } catch {
+      /* приватний режим браузера */
+    }
+  }, [currencyFilter]);
 
   // Автозавантаження при вході та при зміні валюти; період застосовується кнопкою "Показати"
   useEffect(() => {
