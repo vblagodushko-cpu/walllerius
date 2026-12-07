@@ -27,12 +27,19 @@ test("номер іншого бренда веде на допуск тієї �
   assert.ok(toleranceTagsForQuery("83222413512").includes("BMW:G3"));
 });
 
-test("коробка показує групи VAG, моторна — ні", () => {
+test("коробка, антифриз і кермо не змішуються з моторними", () => {
   const gear = choicesFor("VW").filter((choice) => choice.kind === "gear").map((choice) => choice.group);
   assert.ok(gear.includes("МКПП"));
   assert.ok(gear.includes("DSG"));
   assert.ok(gear.includes("АКПП"));
   assert.equal(choicesFor("VW").some((choice) => choice.kind === "engine" && choice.group), false);
+  const coolant = choicesFor("VW").filter((choice) => choice.kind === "coolant");
+  assert.ok(coolant.length > 0);
+  assert.ok(coolant.every((choice) => choice.group === "Антифриз"));
+  const steer = choicesFor("VW").filter((choice) => choice.kind === "hydraulic");
+  assert.deepEqual(steer.map((choice) => choice.id), ["G002000", "G004000", "G004012"]);
+  assert.ok(steer.every((choice) => choice.group === "Руль"));
+  assert.equal(choicesFor("MB").find((choice) => choice.id === "345.0").group, "Руль");
 });
 
 test("тег з номером тари зберігається без суфікса", () => {

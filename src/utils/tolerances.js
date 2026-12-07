@@ -117,11 +117,10 @@ export function toleranceButtonLabel(system, code) {
   return `${system} ${choice.label}`;
 }
 
-/** Підписи груп над чіпами, коли груп більше однієї. */
+/** Підпис групи над чіпами. Одна група теж має назву: Антифриз, Руль. */
 export function groupToleranceChoices(choices) {
   const list = Array.isArray(choices) ? choices : [];
-  const names = new Set(list.map((choice) => choice.group).filter(Boolean));
-  if (names.size < 2) return [{ name: "", choices: list }];
+  if (!list.some((choice) => choice.group)) return [{ name: "", choices: list }];
   const groups = [];
   list.forEach((choice) => {
     const name = choice.group || "";
