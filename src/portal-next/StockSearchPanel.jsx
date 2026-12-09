@@ -5,7 +5,7 @@ import {
   builtAtLabel, scopeLabel,
 } from './StockFacets.jsx';
 
-export default function StockSearchPanel({ index, loading, error, onReload, result, selection, onChange, visibility, onShow }) {
+export default function StockSearchPanel({ index, loading, error, onReload, result, selection, onChange, visibility, onShow, brandsOnly = false }) {
   const [resetNonce, setResetNonce] = useState(0);
   const bodyRef = useRef(null);
   const selected = stockSearchCount(selection);
@@ -25,6 +25,34 @@ export default function StockSearchPanel({ index, loading, error, onReload, resu
   }
 
   const patch = (next) => onChange((current) => ({ ...current, ...next }));
+
+  if (brandsOnly) {
+    const picked = selection.brands?.length || 0;
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex items-baseline justify-between gap-2 px-1">
+          <p className="text-sm font-semibold text-stone-900">
+            {selected ? `Знайдено ${result?.total ?? 0}` : `Усього ${result?.total ?? 0}`}
+          </p>
+          <button
+            type="button"
+            className="text-sm text-stone-500 hover:text-stone-800 disabled:opacity-40"
+            disabled={!picked}
+            onClick={() => {
+              patch({ brands: [] });
+              setResetNonce((n) => n + 1);
+            }}
+          >
+            Очистити
+          </button>
+        </div>
+        <p className="mb-2 px-1 text-[11px] leading-snug text-stone-400">
+          {picked ? `Вибрано брендів: ${picked}` : 'Можна кілька брендів'}. Інші параметри у рядку над товарами.
+        </p>
+        <BrandFacet key={resetNonce} result={result} selection={selection} onPatch={patch} listClassName="min-h-0 flex-1" availableFirst />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">

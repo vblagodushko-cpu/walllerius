@@ -2,13 +2,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { stockSearchChips } from '../utils/catalogSearch.js';
 import {
-  BrandFacet, CategoryFacet, EMPTY_SELECTION, PackFacet, ToleranceFacet, ViscosityFacet,
+  CategoryFacet, EMPTY_SELECTION, PackFacet, ToleranceFacet, ViscosityFacet,
   builtAtLabel, scopeLabel,
 } from './StockFacets.jsx';
 
 const FACETS = [
   { id: 'category', label: 'Категорія', hint: 'Одна категорія', width: 'w-80' },
-  { id: 'brands', label: 'Бренд', hint: 'Можна кілька', width: 'w-72' },
   { id: 'viscosity', label: 'В’язкість', hint: 'Будь-яка з вибраних', width: 'w-80' },
   { id: 'packs', label: 'Фасовка', hint: 'Будь-яка з вибраних, літри', width: 'w-72' },
   { id: 'tolerances', label: 'Допуски', hint: 'Кожен вибраний допуск обов’язковий', width: 'w-[28rem]', alignRight: true },
@@ -22,7 +21,6 @@ function facetSelected(selection, id) {
 function facetEmpty(result, id) {
   if (!result) return false;
   if (id === 'category') return !result.categories?.length;
-  if (id === 'brands') return !result.brands?.length;
   return !result[id]?.length;
 }
 
@@ -56,7 +54,6 @@ export default function ParamFilterBar({
 
   const renderFacet = (id) => {
     if (id === 'category') return <CategoryFacet result={result} onPatch={patch} />;
-    if (id === 'brands') return <BrandFacet result={result} selection={selection} onPatch={patch} listClassName="max-h-72" autoFocus availableFirst />;
     if (id === 'viscosity') return <ViscosityFacet result={result} selection={selection} onPatch={patch} />;
     if (id === 'packs') return <PackFacet result={result} selection={selection} onPatch={patch} />;
     return <ToleranceFacet result={result} selection={selection} onPatch={patch} />;
@@ -180,7 +177,7 @@ export default function ParamFilterBar({
         </div>
       ) : (
         <p className="mt-1 text-[11px] text-stone-400">
-          Шукає по всьому складу серед товарів з майстер-карткою · {scopeLabel(visibility)}
+          Шукає по всьому складу серед товарів з майстер-карткою · бренди у вкладці «СКЛАД» зліва · {scopeLabel(visibility)}
           {index?.builtAt ? ` · дані ${builtAtLabel(index.builtAt)}` : ''}
         </p>
       )}

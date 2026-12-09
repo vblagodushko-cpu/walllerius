@@ -92,7 +92,7 @@ export default function PortalNextApp() {
 
   // Десктоп: рядок фільтрів над результатами. Мобільний: вкладка СКЛАД у шторці каталогу.
   useEffect(() => {
-    const enteredStock = !isDesktop && session.smartPanelMode === 'stock' && prevPanelModeRef.current !== 'stock';
+    const enteredStock = session.smartPanelMode === 'stock' && prevPanelModeRef.current !== 'stock';
     prevPanelModeRef.current = session.smartPanelMode;
     if (!isDesktop && session.smartPanelMode !== 'stock') return;
     if (!debouncedStockKey) {
@@ -343,7 +343,8 @@ export default function PortalNextApp() {
                   selectedGroup={session.selectedGroup}
                   selectedBrand={session.selectedBrand}
                   brands={session.allBrands}
-                  stockPanel={isDesktop ? null : {
+                  stockPanel={{
+                    brandsOnly: isDesktop,
                     index: session.catalogIndex,
                     loading: session.catalogIndexLoading,
                     error: session.catalogIndexError,
