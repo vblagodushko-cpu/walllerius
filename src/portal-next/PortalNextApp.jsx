@@ -296,6 +296,10 @@ export default function PortalNextApp() {
                   selectedGroup={session.selectedGroup}
                   selectedBrand={session.selectedBrand}
                   brands={session.allBrands}
+                  masterBrands={session.masterBrands}
+                  masterBrandsLoading={session.masterBrandsLoading}
+                  masterBrandsError={session.masterBrandsError}
+                  onReloadMasterBrands={session.reloadMasterBrands}
                   brandSearch={session.brandSearch}
                   onBrandSearch={session.setBrandSearch}
                   onClose={() => setCatalogOpen(false)}

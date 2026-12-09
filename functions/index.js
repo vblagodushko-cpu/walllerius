@@ -2063,6 +2063,7 @@ exports.test = onCall({ region: REGION, cors: true }, async () => {
 exports.searchProductsByArticle = require("./search").searchProductsByArticle;
 exports.suggestMasterProducts = require("./search").suggestMasterProducts;
 exports.searchCatalog = require("./search").searchCatalog;
+exports.listMasterBrands = require("./search").listMasterBrands;
 
 // maintenance
 exports.deleteAllProducts  = require("./maintenance").deleteAllProducts;
