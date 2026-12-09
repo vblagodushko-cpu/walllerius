@@ -36,6 +36,7 @@ import {
   buildToleranceTag,
   formatToleranceTags,
   normalizeToleranceTagsInput,
+  profileCategory,
 } from "../../utils/tolerances.js";
 import {
   VISCOSITY_SYSTEMS,
@@ -799,7 +800,7 @@ export default function ProductsPage() {
   const toleranceSystemOrder = useMemo(() => {
     const preferred = [];
     masterForm.categories.forEach((category) => {
-      const profile = TOLERANCE_FILTER_PROFILES[category];
+      const profile = TOLERANCE_FILTER_PROFILES[profileCategory(category)];
       if (Array.isArray(profile)) preferred.push(...profile);
     });
     const allSystems = Object.keys(TOLERANCE_SYSTEMS);
@@ -844,7 +845,7 @@ export default function ProductsPage() {
   const viscositySystemOrder = useMemo(() => {
     const preferred = [];
     masterForm.categories.forEach((category) => {
-      const profile = VISCOSITY_FILTER_PROFILES[category];
+      const profile = VISCOSITY_FILTER_PROFILES[profileCategory(category)];
       if (Array.isArray(profile)) preferred.push(...profile);
     });
     const allSystems = Object.keys(VISCOSITY_SYSTEMS);

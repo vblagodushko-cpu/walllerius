@@ -252,6 +252,27 @@ const CATEGORY_KIND = {
   "Охолоджуючі рідини": "coolant",
 };
 
+/** Назви категорій з бази (meta/categories) → ключ профілю. Регістр і нерозривні пробіли не важать. */
+const CATEGORY_ALIASES = {
+  "оливи моторні": "Оливи моторні",
+  "моторні оливи": "Оливи моторні",
+  "моторна олива": "Оливи моторні",
+  "вантажні дизельні оливи": "Оливи моторні",
+  "мото": "Оливи моторні",
+  "оливи трансмісійні": "Оливи трансмісійні",
+  "трансмісійні оливи": "Оливи трансмісійні",
+  "трансмісійна олива": "Оливи трансмісійні",
+  "гальмівні та гідравлічні рідини": "Гальмівні та гідравлічні рідини",
+  "гальмівна рідина": "Гальмівні та гідравлічні рідини",
+  "охолоджуючі рідини": "Охолоджуючі рідини",
+  "охолоджуюча рідина": "Охолоджуючі рідини",
+};
+
+function profileCategory(category) {
+  const key = String(category || "").replace(/[\s\u00A0]+/g, " ").trim().toLowerCase();
+  return CATEGORY_ALIASES[key] || "";
+}
+
 const PREFIXES = ["MBAPPROVAL", "MERCEDESBENZ", "MERCEDES", "PORSCHE", "FORD", "TEML", "BMW", "WSS", "MB", "ZF"];
 
 function compactSpec(value) {
@@ -391,7 +412,7 @@ function sortChoices(choices) {
 }
 
 function categoryKind(category) {
-  return CATEGORY_KIND[String(category || "").trim()] || "";
+  return CATEGORY_KIND[profileCategory(category)] || "";
 }
 
 module.exports.CHOICES = CHOICES;
@@ -404,6 +425,7 @@ module.exports.sortChoices = sortChoices;
 module.exports.choicesFor = choicesFor;
 module.exports.codesBySystem = codesBySystem;
 module.exports.categoryKind = categoryKind;
+module.exports.profileCategory = profileCategory;
 module.exports.toleranceTagsForQuery = toleranceTagsForQuery;
 module.exports.matchingKeys = matchingKeys;
 module.exports.canonicalFromAlias = canonicalFromAlias;

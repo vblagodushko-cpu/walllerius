@@ -1,5 +1,5 @@
 import { PACK_BUCKETS, packMatchesBucket } from "./packFilter.js";
-import { TOLERANCE_FILTER_PROFILES, expandToleranceFilterTag, toleranceButtonLabel } from "./tolerances.js";
+import { TOLERANCE_FILTER_PROFILES, expandToleranceFilterTag, profileCategory, toleranceButtonLabel } from "./tolerances.js";
 import { VISCOSITY_FILTER_PROFILES } from "./viscosities.js";
 
 export function splitTag(tag) {
@@ -62,7 +62,7 @@ export function toleranceProfileIds(category) {
 }
 
 function profileIds(profiles, category) {
-  const name = String(category || "").trim();
+  const name = profileCategory(category);
   if (!name || !Object.prototype.hasOwnProperty.call(profiles, name)) return null;
   return profiles[name];
 }

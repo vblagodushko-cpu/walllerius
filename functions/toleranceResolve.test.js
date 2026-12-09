@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { toleranceTagsForQuery, canonicalFromAlias, choicesFor, sortChoices, BRAND_ORDER } = require("./shared/toleranceResolve.cjs");
+const { toleranceTagsForQuery, canonicalFromAlias, choicesFor, sortChoices, BRAND_ORDER, categoryKind, profileCategory } = require("./shared/toleranceResolve.cjs");
 const { normalizeToleranceTags } = require("./shared/tolerances");
 const { matchMasterPhrase } = require("./articleKey");
 
@@ -81,4 +81,16 @@ test("пошук майстра знаходить оливу за номеро�
   assert.deepEqual(matchMasterPhrase(cards, "g052182a2").hits.map((item) => item.id), ["FFL-2"]);
   assert.deepEqual(matchMasterPhrase(cards, "fuchs G 052 182 A2").hits.map((item) => item.id), ["FFL-2"]);
   assert.deepEqual(matchMasterPhrase(cards, "castrol G 052 182").hits.map((item) => item.id), []);
+});
+
+test("категорії з бази зводяться до профілю допусків", () => {
+  assert.equal(categoryKind("Моторні\u00a0оливи"), "engine");
+  assert.equal(categoryKind("Вантажні дизельні оливи"), "engine");
+  assert.equal(categoryKind("Мото"), "engine");
+  assert.equal(categoryKind("Трансмісійна олива"), "gear");
+  assert.equal(categoryKind("Гальмівна рідина"), "hydraulic");
+  assert.equal(categoryKind("Охолоджуюча рідина"), "coolant");
+  assert.equal(categoryKind("Оливи моторні"), "engine");
+  assert.equal(profileCategory(" моторні  оливи "), "Оливи моторні");
+  assert.equal(categoryKind("Фільтра"), "");
 });
