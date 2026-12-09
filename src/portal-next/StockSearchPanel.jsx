@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import useDebouncedValue from '../admin/hooks/useDebouncedValue.js';
 import { groupToleranceChoices } from '../utils/tolerances.js';
 import { stockSearchCount, toggleValue } from '../utils/catalogSearch.js';
@@ -46,6 +46,7 @@ function builtAtLabel(ms) {
 export default function StockSearchPanel({ index, loading, error, onReload, result, selection, onChange, visibility, onShow }) {
   const [brandQuery, setBrandQuery] = useState('');
   const [toleranceSystem, setToleranceSystem] = useState('');
+  const bodyRef = useRef(null);
   const debouncedBrandQuery = useDebouncedValue(brandQuery, 400);
   const selected = stockSearchCount(selection);
 
@@ -90,7 +91,11 @@ export default function StockSearchPanel({ index, loading, error, onReload, resu
           type="button"
           className="text-sm text-stone-500 hover:text-stone-800 disabled:opacity-40"
           disabled={!selected}
-          onClick={() => onChange(() => ({ category: '', brands: [], viscosity: [], packs: [], tolerances: [] }))}
+          onClick={() => {
+            onChange(() => ({ category: '', brands: [], viscosity: [], packs: [], tolerances: [] }));
+            setBrandQuery('');
+            bodyRef.current?.scrollTo({ top: 0 });
+          }}
         >
           Скинути
         </button>
@@ -100,7 +105,7 @@ export default function StockSearchPanel({ index, loading, error, onReload, resu
         {index.builtAt ? ` Дані ${builtAtLabel(index.builtAt)}.` : ''}
       </p>
 
-      <div className="mt-3 min-h-0 flex-1 space-y-4 overflow-auto pb-3 pr-1">
+      <div ref={bodyRef} className="mt-3 min-h-0 flex-1 space-y-4 overflow-auto pb-3 pr-1">
         <Section title="Категорія">
           <div className="flex flex-wrap gap-1.5">
             {(result?.categories || []).map((item) => (
