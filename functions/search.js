@@ -3,7 +3,7 @@ const { onCall } = require("firebase-functions/v2/https");
 const { getFirestore } = require("firebase-admin/firestore");
 const logger = require("firebase-functions/logger");
 const { normalizeArticle, normalizeBrandKey, APP_ID, listProductMasterCards } = require("./shared");
-const { compactArticle, suggestMasterCards, matchMasterPhrase } = require("./articleKey");
+const { compactArticle, suggestMasterCards, matchMasterPhrase, groupMasterBrands } = require("./articleKey");
 
 const db = getFirestore();
 const REGION = process.env.FUNCTION_REGION || "europe-central2";
@@ -141,6 +141,22 @@ exports.suggestMasterProducts = onCall(
     if (q.trim().length < 2) return { ok: true, items: [] };
     const cards = await listProductMasterCards();
     return { ok: true, items: suggestMasterCards(cards, q, 8) };
+  }
+);
+
+/**
+ * Усі бренди з майстер-даних для розділу СКЛАД запасного порталу.
+ * Читає кеш майстер-карток (10 год), нових читань Firestore за теплого кешу немає.
+ */
+exports.listMasterBrands = onCall(
+  { region: REGION, cors: true },
+  async (request) => {
+    const { HttpsError } = require("firebase-functions/v2/https");
+    if (!request.auth?.uid) {
+      throw new HttpsError("unauthenticated", "Потрібна авторизація.");
+    }
+    const brands = groupMasterBrands(await listProductMasterCards());
+    return { ok: true, brands, count: brands.length };
   }
 );
 

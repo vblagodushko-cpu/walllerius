@@ -33,6 +33,27 @@ function filterFeaturedWithWarehouseStock(products) {
     .filter(Boolean);
 }
 
+const MASTER_BRANDS_KEY = 'portalMasterBrands:v1';
+const MASTER_BRANDS_TTL_MS = 12 * 60 * 60 * 1000;
+
+function readMasterBrandsCache() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(MASTER_BRANDS_KEY) || 'null');
+    if (!saved || !Array.isArray(saved.brands) || Date.now() - Number(saved.at || 0) > MASTER_BRANDS_TTL_MS) return null;
+    return saved.brands;
+  } catch {
+    return null;
+  }
+}
+
+function writeMasterBrandsCache(brands) {
+  try {
+    sessionStorage.setItem(MASTER_BRANDS_KEY, JSON.stringify({ at: Date.now(), brands }));
+  } catch {
+    /* приватний режим браузера */
+  }
+}
+
 function readCart() {
   try { return JSON.parse(localStorage.getItem('shoppingCart') || '[]'); } catch { return []; }
 }
@@ -69,6 +90,10 @@ export function usePortalSession() {
 
   const [productGroups, setProductGroups] = useState([]);
   const [allBrands, setAllBrands] = useState([]);
+  const [masterBrands, setMasterBrands] = useState(() => readMasterBrandsCache() || []);
+  const [masterBrandsLoading, setMasterBrandsLoading] = useState(false);
+  const [masterBrandsError, setMasterBrandsError] = useState('');
+  const masterBrandsLoadedRef = useRef(masterBrands.length > 0);
   const [categories, setCategories] = useState([]);
 
   const [showOnlyInStock, setShowOnlyInStockState] = useState(() => localStorage.getItem('showOnlyInStock') === 'true');
@@ -127,6 +152,29 @@ export function usePortalSession() {
     }
     return base;
   }, [productGroups, showFeatured, featuredProductsData.length]);
+
+  const loadMasterBrands = useCallback(async (force = false) => {
+    if (!force && masterBrandsLoadedRef.current) return;
+    masterBrandsLoadedRef.current = true;
+    setMasterBrandsLoading(true);
+    setMasterBrandsError('');
+    try {
+      const { data } = await httpsCallable(functions, 'listMasterBrands')();
+      const brands = Array.isArray(data?.brands) ? data.brands : [];
+      setMasterBrands(brands);
+      writeMasterBrandsCache(brands);
+    } catch (e) {
+      masterBrandsLoadedRef.current = false;
+      logger.error('Не вдалося завантажити бренди майстер-даних', e);
+      setMasterBrandsError('Не вдалося завантажити список. Спробуйте ще раз.');
+    } finally {
+      setMasterBrandsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (smartPanelMode === 'stock' && user) loadMasterBrands(false);
+  }, [smartPanelMode, user, loadMasterBrands]);
 
   const loadProductsByBrand = useCallback(async (brandName, loadMore = false) => {
     if (!brandName) {
@@ -778,6 +826,10 @@ export function usePortalSession() {
     loadMorePhrase,
     sidebarProductGroups,
     allBrands,
+    masterBrands,
+    masterBrandsLoading,
+    masterBrandsError,
+    reloadMasterBrands: () => loadMasterBrands(true),
     categories,
     smartPanelMode,
     setSmartPanelMode,
