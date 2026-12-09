@@ -2,13 +2,14 @@ import {
   BRAND_ORDER,
   canonicalFromAlias,
   categoryKind,
+  profileCategory,
   choicesFor,
   orderedCodes,
   sortChoices,
   toleranceTagsForQuery,
 } from "../../functions/shared/toleranceResolve.cjs";
 
-export { BRAND_ORDER, toleranceTagsForQuery };
+export { BRAND_ORDER, profileCategory, toleranceTagsForQuery };
 
 export const TOLERANCE_SYSTEMS = {
   ACEA: {
@@ -182,7 +183,7 @@ export function formatToleranceTags(tags) {
 export function toleranceSystemsForCategories(categories) {
   const preferred = [];
   (Array.isArray(categories) ? categories : []).forEach((category) => {
-    const profile = TOLERANCE_FILTER_PROFILES[String(category || "").trim()];
+    const profile = TOLERANCE_FILTER_PROFILES[profileCategory(category)];
     if (!profile) return;
     profile.forEach((id) => {
       if (!preferred.includes(id)) preferred.push(id);

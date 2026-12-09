@@ -17,6 +17,7 @@ import {
   buildToleranceTag,
   formatToleranceTags,
   normalizeToleranceTagsInput,
+  profileCategory,
   toleranceChoiceCategory,
   groupToleranceChoices,
   toleranceFilterChoices,
@@ -517,7 +518,7 @@ export default function ProductMasterModal({ product, onClose, onSaved, onStatus
   const visibleViscositySystems = useMemo(() => {
     const preferred = [];
     masterForm.categories.forEach((category) => {
-      const profile = VISCOSITY_FILTER_PROFILES[category];
+      const profile = VISCOSITY_FILTER_PROFILES[profileCategory(category)];
       if (Array.isArray(profile)) preferred.push(...profile);
     });
     const q = viscositySearch.trim().toUpperCase();
