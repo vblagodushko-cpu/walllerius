@@ -11,6 +11,8 @@ import SettlementsPage from '../SettlementsPage.jsx';
 import useDebouncedValue from '../admin/hooks/useDebouncedValue.js';
 import { FEATURED_GROUP_ID, usePortalSession } from './usePortalSession.js';
 import CatalogSidebar from './CatalogSidebar.jsx';
+import ParamFilterBar from './ParamFilterBar.jsx';
+import useIsDesktop from './useIsDesktop.js';
 import MasterSearchBox from './MasterSearchBox.jsx';
 import CartSheet from './CartSheet.jsx';
 import ProfilePanel from './ProfilePanel.jsx';
@@ -71,6 +73,7 @@ export default function PortalNextApp() {
   const [catalogFilters, setCatalogFilters] = useState({ packBucket: '', viscosityTag: '', toleranceTag: '' });
   const [repeating, setRepeating] = useState(false);
   const [stockSelection, setStockSelection] = useState(EMPTY_STOCK_SEARCH);
+  const isDesktop = useIsDesktop();
   const debouncedListQuery = useDebouncedValue(listQuery, 400);
 
   const stockResult = useMemo(() => (
@@ -87,10 +90,11 @@ export default function PortalNextApp() {
   const shownStockKeyRef = useRef('');
   const prevPanelModeRef = useRef(session.smartPanelMode);
 
+  // Десктоп: рядок фільтрів над результатами. Мобільний: вкладка СКЛАД у шторці каталогу.
   useEffect(() => {
-    const enteredStock = session.smartPanelMode === 'stock' && prevPanelModeRef.current !== 'stock';
+    const enteredStock = !isDesktop && session.smartPanelMode === 'stock' && prevPanelModeRef.current !== 'stock';
     prevPanelModeRef.current = session.smartPanelMode;
-    if (session.smartPanelMode !== 'stock') return;
+    if (!isDesktop && session.smartPanelMode !== 'stock') return;
     if (!debouncedStockKey) {
       if (shownStockKeyRef.current) session.clearStockResults();
       shownStockKeyRef.current = '';
@@ -99,9 +103,16 @@ export default function PortalNextApp() {
     if (!enteredStock && shownStockKeyRef.current === debouncedStockKey) return;
     shownStockKeyRef.current = debouncedStockKey;
     session.showStockResults(debouncedStockKey.slice(2).split('|').filter(Boolean));
-  }, [debouncedStockKey, session.smartPanelMode]);
+  }, [debouncedStockKey, session.smartPanelMode, isDesktop]);
 
   const stockMode = session.stockSearchActive;
+  const legacyFilters = !isDesktop;
+
+  const showParamResults = () => {
+    if (!stockResult) return;
+    shownStockKeyRef.current = stockKey;
+    session.showStockResults(stockResult.docIds);
+  };
 
   const showToast = (message) => {
     setToast(message);
@@ -117,16 +128,16 @@ export default function PortalNextApp() {
   const visibleProducts = useMemo(() => {
     return session.products.filter((p) => (
       productMatchesListQuery(p, debouncedListQuery)
-      && (stockMode || productMatchesCatalogFilters(p, catalogFilters))
+      && (stockMode || !legacyFilters || productMatchesCatalogFilters(p, catalogFilters))
     ));
-  }, [session.products, debouncedListQuery, catalogFilters, stockMode]);
+  }, [session.products, debouncedListQuery, catalogFilters, stockMode, legacyFilters]);
 
   const visibleFeatured = useMemo(() => {
     return session.featuredProductsData.filter((p) => (
       productMatchesListQuery(p, debouncedListQuery)
-      && productMatchesCatalogFilters(p, catalogFilters)
+      && (!legacyFilters || productMatchesCatalogFilters(p, catalogFilters))
     ));
-  }, [session.featuredProductsData, debouncedListQuery, catalogFilters]);
+  }, [session.featuredProductsData, debouncedListQuery, catalogFilters, legacyFilters]);
 
   const showFeaturedBlock = session.showFeatured && (
     session.selectedGroup === FEATURED_GROUP_ID
@@ -314,7 +325,7 @@ export default function PortalNextApp() {
                 onChange={setListQuery}
                 className="w-full sm:w-auto sm:min-w-[12rem] sm:flex-1"
               />
-              {stockMode ? null : (
+              {stockMode || !legacyFilters ? null : (
                 <CatalogFilters
                   category={session.selectedCategory}
                   value={catalogFilters}
@@ -332,7 +343,7 @@ export default function PortalNextApp() {
                   selectedGroup={session.selectedGroup}
                   selectedBrand={session.selectedBrand}
                   brands={session.allBrands}
-                  stockPanel={{
+                  stockPanel={isDesktop ? null : {
                     index: session.catalogIndex,
                     loading: session.catalogIndexLoading,
                     error: session.catalogIndexError,
@@ -358,6 +369,21 @@ export default function PortalNextApp() {
               </aside>
               {catalogOpen ? <button type="button" className="fixed inset-0 z-30 bg-stone-900/40 md:hidden" aria-label="Закрити каталог" onClick={() => setCatalogOpen(false)} /> : null}
               <section className="md:col-span-9">
+                {isDesktop ? (
+                  <ParamFilterBar
+                    index={session.catalogIndex}
+                    loading={session.catalogIndexLoading}
+                    error={session.catalogIndexError}
+                    onReload={session.reloadCatalogIndex}
+                    onEnsureIndex={session.ensureCatalogIndex}
+                    result={stockResult}
+                    selection={stockSelection}
+                    onChange={setStockSelection}
+                    visibility={{ inStockOnly: session.showOnlyInStock, withPartners: session.showOnlyPartners }}
+                    active={stockMode}
+                    onShowResults={showParamResults}
+                  />
+                ) : null}
                 {catalogTitle || session.selectedBrand || session.selectedGroup || session.isArticleSearchActive ? (
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <h1 className="text-lg font-semibold">{catalogTitle}</h1>
@@ -373,7 +399,7 @@ export default function PortalNextApp() {
                   </button>
                 </div>
                 ) : null}
-                {stockMode ? (
+                {stockMode && !isDesktop ? (
                   <div className="mb-3 flex flex-wrap gap-2">
                     {stockSearchChips(stockSelection).map((chip) => (
                       <button

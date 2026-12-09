@@ -934,6 +934,7 @@ export function usePortalSession() {
     catalogIndexLoading,
     catalogIndexError,
     reloadCatalogIndex: () => loadCatalogIndex(true),
+    ensureCatalogIndex: () => loadCatalogIndex(false),
     stockSearchActive,
     stockHasMore,
     showStockResults,
