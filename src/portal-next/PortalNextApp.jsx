@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import ProductCatalog from '../components/ProductCatalog.jsx';
 import PortalNewsNotice, { PortalListFilter, PriceNewsMark } from '../components/PortalNewsNotice.jsx';
 import CatalogFilters from '../components/CatalogFilters.jsx';
 import { productMatchesCatalogFilters } from '../utils/catalogFilters.js';
 import { productMatchesListQuery } from '../utils/articleMatch.js';
+import { EMPTY_STOCK_SEARCH, searchStockIndex, stockSearchChips, stockSearchCount } from '../utils/catalogSearch.js';
 import FeaturedProductCards from '../components/FeaturedProductCards.jsx';
 import OrderHistory from '../OrderHistory.jsx';
 import SettlementsPage from '../SettlementsPage.jsx';
@@ -69,7 +70,38 @@ export default function PortalNextApp() {
   const [listQuery, setListQuery] = useState('');
   const [catalogFilters, setCatalogFilters] = useState({ packBucket: '', viscosityTag: '', toleranceTag: '' });
   const [repeating, setRepeating] = useState(false);
+  const [stockSelection, setStockSelection] = useState(EMPTY_STOCK_SEARCH);
   const debouncedListQuery = useDebouncedValue(listQuery, 400);
+
+  const stockResult = useMemo(() => (
+    session.catalogIndex
+      ? searchStockIndex(session.catalogIndex, stockSelection, {
+        inStockOnly: session.showOnlyInStock,
+        withPartners: session.showOnlyPartners,
+      })
+      : null
+  ), [session.catalogIndex, stockSelection, session.showOnlyInStock, session.showOnlyPartners]);
+  const stockCount = stockSearchCount(stockSelection);
+  const stockKey = stockResult && stockCount ? `q:${stockResult.docIds.join('|')}` : '';
+  const debouncedStockKey = useDebouncedValue(stockKey, 400);
+  const shownStockKeyRef = useRef('');
+  const prevPanelModeRef = useRef(session.smartPanelMode);
+
+  useEffect(() => {
+    const enteredStock = session.smartPanelMode === 'stock' && prevPanelModeRef.current !== 'stock';
+    prevPanelModeRef.current = session.smartPanelMode;
+    if (session.smartPanelMode !== 'stock') return;
+    if (!debouncedStockKey) {
+      if (shownStockKeyRef.current) session.clearStockResults();
+      shownStockKeyRef.current = '';
+      return;
+    }
+    if (!enteredStock && shownStockKeyRef.current === debouncedStockKey) return;
+    shownStockKeyRef.current = debouncedStockKey;
+    session.showStockResults(debouncedStockKey.slice(2).split('|').filter(Boolean));
+  }, [debouncedStockKey, session.smartPanelMode]);
+
+  const stockMode = session.stockSearchActive;
 
   const showToast = (message) => {
     setToast(message);
@@ -85,9 +117,9 @@ export default function PortalNextApp() {
   const visibleProducts = useMemo(() => {
     return session.products.filter((p) => (
       productMatchesListQuery(p, debouncedListQuery)
-      && productMatchesCatalogFilters(p, catalogFilters)
+      && (stockMode || productMatchesCatalogFilters(p, catalogFilters))
     ));
-  }, [session.products, debouncedListQuery, catalogFilters]);
+  }, [session.products, debouncedListQuery, catalogFilters, stockMode]);
 
   const visibleFeatured = useMemo(() => {
     return session.featuredProductsData.filter((p) => (
@@ -98,10 +130,12 @@ export default function PortalNextApp() {
 
   const showFeaturedBlock = session.showFeatured && (
     session.selectedGroup === FEATURED_GROUP_ID
-    || (!session.selectedBrand && !session.selectedGroup && !session.selectedCategory && !session.isArticleSearchActive)
+    || (!session.selectedBrand && !session.selectedGroup && !session.selectedCategory && !session.isArticleSearchActive && !stockMode)
   );
 
-  const catalogTitle = session.isArticleSearchActive
+  const catalogTitle = stockMode
+    ? `Пошук по параметрах · ${stockResult?.total ?? 0}`
+    : session.isArticleSearchActive
     ? `Пошук «${session.articleSearch.trim()}»`
     : session.selectedBrand
       || (session.selectedGroup && session.selectedGroup !== FEATURED_GROUP_ID
@@ -263,7 +297,7 @@ export default function PortalNextApp() {
               <button type="button" className="rounded-xl bg-stone-900 px-3 py-1.5 text-sm text-white md:hidden" onClick={() => setCatalogOpen(true)}>Каталог</button>
               <Toggle checked={session.showOnlyInStock} onChange={session.setShowOnlyInStock} label="Наявні" />
               <Toggle checked={session.showOnlyPartners} onChange={session.setShowOnlyPartners} label="Партнери" />
-              {session.categories.length > 0 ? (
+              {session.categories.length > 0 && !stockMode ? (
                 <select
                   className="rounded-xl border border-stone-200 px-2 py-1.5 text-sm"
                   value={session.selectedCategory || ''}
@@ -280,14 +314,16 @@ export default function PortalNextApp() {
                 onChange={setListQuery}
                 className="w-full sm:w-auto sm:min-w-[12rem] sm:flex-1"
               />
-              <CatalogFilters
-                category={session.selectedCategory}
-                value={catalogFilters}
-                onChange={setCatalogFilters}
-              />
+              {stockMode ? null : (
+                <CatalogFilters
+                  category={session.selectedCategory}
+                  value={catalogFilters}
+                  onChange={setCatalogFilters}
+                />
+              )}
             </div>
             <div className="md:grid md:grid-cols-12 md:gap-4">
-              <aside className={`fixed inset-y-0 left-0 z-40 flex w-[min(90vw,20rem)] bg-stone-100 p-3 shadow-xl transition-transform md:static md:z-auto md:col-span-3 md:block md:max-h-[calc(100vh-8rem)] md:w-auto md:translate-x-0 md:bg-transparent md:p-0 md:shadow-none ${catalogOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
+              <aside className={`fixed inset-y-0 left-0 z-40 flex w-[min(90vw,20rem)] bg-stone-100 p-3 shadow-xl transition-transform md:static md:z-auto md:col-span-3 md:flex md:max-h-[calc(100vh-8rem)] md:w-auto md:translate-x-0 md:bg-transparent md:p-0 md:shadow-none ${catalogOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
                 <CatalogSidebar
                   mode={session.smartPanelMode}
                   onMode={session.setSmartPanelMode}
@@ -296,10 +332,17 @@ export default function PortalNextApp() {
                   selectedGroup={session.selectedGroup}
                   selectedBrand={session.selectedBrand}
                   brands={session.allBrands}
-                  masterBrands={session.masterBrands}
-                  masterBrandsLoading={session.masterBrandsLoading}
-                  masterBrandsError={session.masterBrandsError}
-                  onReloadMasterBrands={session.reloadMasterBrands}
+                  stockPanel={{
+                    index: session.catalogIndex,
+                    loading: session.catalogIndexLoading,
+                    error: session.catalogIndexError,
+                    onReload: session.reloadCatalogIndex,
+                    result: stockResult,
+                    selection: stockSelection,
+                    onChange: setStockSelection,
+                    visibility: { inStockOnly: session.showOnlyInStock, withPartners: session.showOnlyPartners },
+                    onShow: () => setCatalogOpen(false),
+                  }}
                   brandSearch={session.brandSearch}
                   onBrandSearch={session.setBrandSearch}
                   onClose={() => setCatalogOpen(false)}
@@ -318,8 +361,33 @@ export default function PortalNextApp() {
                 {catalogTitle || session.selectedBrand || session.selectedGroup || session.isArticleSearchActive ? (
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <h1 className="text-lg font-semibold">{catalogTitle}</h1>
-                  <button type="button" className="text-sm text-indigo-700" onClick={session.resetCatalogSelection}>До початку</button>
+                  <button
+                    type="button"
+                    className="text-sm text-indigo-700"
+                    onClick={() => {
+                      if (stockMode) setStockSelection(EMPTY_STOCK_SEARCH);
+                      session.resetCatalogSelection();
+                    }}
+                  >
+                    До початку
+                  </button>
                 </div>
+                ) : null}
+                {stockMode ? (
+                  <div className="mb-3 flex flex-wrap gap-2">
+                    {stockSearchChips(stockSelection).map((chip) => (
+                      <button
+                        key={chip.key}
+                        type="button"
+                        onClick={() => setStockSelection((current) => ({ ...current, ...chip.patch }))}
+                        className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-sm text-indigo-800 hover:bg-indigo-100"
+                      >
+                        {chip.label}
+                        <span aria-hidden="true">×</span>
+                        <span className="sr-only">прибрати</span>
+                      </button>
+                    ))}
+                  </div>
                 ) : null}
                 {session.isFetchingProducts ? <p className="py-8 text-center text-sm text-stone-500">Завантаження товарів…</p> : null}
                 {showFeaturedBlock ? (
@@ -335,7 +403,9 @@ export default function PortalNextApp() {
                     onAddToCart={onAddToCart}
                   />
                 ) : null}
-                {session.isArticleSearchActive || session.selectedBrand || (session.selectedGroup && session.selectedGroup !== FEATURED_GROUP_ID) || session.selectedCategory || visibleProducts.length > 0 ? (
+                {stockMode && !session.isFetchingProducts && session.products.length === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-stone-300 bg-white px-4 py-8 text-center text-sm text-stone-500">Під такий вибір нічого немає. Зніміть частину галочок.</p>
+                ) : stockMode && session.isFetchingProducts ? null : session.isArticleSearchActive || stockMode || session.selectedBrand || (session.selectedGroup && session.selectedGroup !== FEATURED_GROUP_ID) || session.selectedCategory || visibleProducts.length > 0 ? (
                 <ProductCatalog
                   appId={session.appId}
                   products={visibleProducts}
@@ -344,7 +414,7 @@ export default function PortalNextApp() {
                   onAddToCart={onAddToCart}
                   showOnlyInStock={session.showOnlyInStock}
                   showOnlyPartners={session.showOnlyPartners}
-                  selectedCategory={session.selectedCategory}
+                  selectedCategory={stockMode ? null : session.selectedCategory}
                   clientPricingRules={session.clientPricingRules}
                   selectedCurrency={session.selectedCurrency}
                   uahRate={session.uahRate}
@@ -354,13 +424,13 @@ export default function PortalNextApp() {
                 ) : !session.isFetchingProducts && !showFeaturedBlock ? (
                   <p className="rounded-2xl border border-dashed border-stone-300 bg-white px-4 py-8 text-center text-sm text-stone-500">Оберіть групу або бренд у каталозі, або знайдіть товар за артикулом.</p>
                 ) : null}
-                {(session.phraseHasMore || session.hasMore) && !session.isFetchingProducts ? (
+                {(stockMode ? session.stockHasMore : (session.phraseHasMore || session.hasMore)) && !session.isFetchingProducts ? (
                   <div className="mt-4 text-center">
                     <button
                       type="button"
                       className="rounded-xl bg-indigo-700 px-5 py-2 text-sm text-white disabled:opacity-50"
                       disabled={session.isLoadingMore}
-                      onClick={session.phraseHasMore ? session.loadMorePhrase : session.loadMoreProducts}
+                      onClick={stockMode ? session.loadMoreStock : session.phraseHasMore ? session.loadMorePhrase : session.loadMoreProducts}
                     >
                       {session.isLoadingMore ? 'Завантаження…' : 'Завантажити ще'}
                     </button>
