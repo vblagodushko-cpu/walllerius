@@ -19,9 +19,11 @@ import {
 } from '../utils/cartStockWarning.js';
 import { calculateProductPrice } from '../utils/productPricing.js';
 import { decodeCatalogIndex } from '../utils/catalogSearch.js';
+import { orderTimeMs } from '../utils/orderSearch.js';
 
 const appId = import.meta.env.VITE_PROJECT_ID;
 const ORDERS_PAGE = 15;
+const ORDERS_DEEP_PAGE = 50;
 export const FEATURED_GROUP_ID = '__featured__';
 
 function filterFeaturedWithWarehouseStock(products) {
@@ -68,6 +70,11 @@ export function usePortalSession() {
   const [lastOrderDoc, setLastOrderDoc] = useState(null);
   const [hasMoreOrders, setHasMoreOrders] = useState(false);
   const [isLoadingMoreOrders, setIsLoadingMoreOrders] = useState(false);
+  const [isDeepLoadingOrders, setIsDeepLoadingOrders] = useState(false);
+  const ordersRef = useRef([]);
+  const lastOrderDocRef = useRef(null);
+  const hasMoreOrdersRef = useRef(false);
+  const deepOrdersRef = useRef(false);
   const [balances, setBalances] = useState({ UAH: 0, EUR: 0 });
   const [selectedCurrency, setSelectedCurrencyState] = useState(() => localStorage.getItem('selectedCurrency') || 'EUR');
   const [uahRate, setUahRate] = useState(null);
@@ -398,8 +405,49 @@ export function usePortalSession() {
     return ordersData;
   }, [user]);
 
+  useEffect(() => { ordersRef.current = orders; }, [orders]);
+  useEffect(() => { lastOrderDocRef.current = lastOrderDoc; }, [lastOrderDoc]);
+  useEffect(() => { hasMoreOrdersRef.current = hasMoreOrders; }, [hasMoreOrders]);
+
+  /** Довантажує історію порціями для пошуку по замовленнях: до sinceMs або не більше extra замовлень за виклик. */
+  const loadOrdersDeep = useCallback(async ({ sinceMs = 0, extra = 300 } = {}) => {
+    if (deepOrdersRef.current || !user) return;
+    deepOrdersRef.current = true;
+    setIsDeepLoadingOrders(true);
+    try {
+      let loaded = 0;
+      let last = lastOrderDocRef.current;
+      let more = hasMoreOrdersRef.current;
+      let oldest = orderTimeMs(ordersRef.current[ordersRef.current.length - 1]);
+      while (more && last && loaded < extra && !(sinceMs && oldest && oldest < sinceMs)) {
+        const snap = await getDocs(query(
+          collection(db, `/artifacts/${appId}/public/data/orders`),
+          where('clientId', '==', user.uid),
+          orderBy('createdAt', 'desc'),
+          startAfter(last),
+          limit(ORDERS_DEEP_PAGE)
+        ));
+        const next = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        if (next.length) setOrders((prev) => [...prev, ...next]);
+        loaded += next.length;
+        last = snap.docs[snap.docs.length - 1] || last;
+        more = snap.docs.length === ORDERS_DEEP_PAGE;
+        oldest = orderTimeMs(next[next.length - 1]) || oldest;
+        lastOrderDocRef.current = last;
+        hasMoreOrdersRef.current = more;
+        setLastOrderDoc(last);
+        setHasMoreOrders(more);
+      }
+    } catch (e) {
+      logger.error('Помилка довантаження історії замовлень:', e);
+    } finally {
+      deepOrdersRef.current = false;
+      setIsDeepLoadingOrders(false);
+    }
+  }, [user]);
+
   const loadMoreOrders = useCallback(async () => {
-    if (isLoadingMoreOrders || !hasMoreOrders || !lastOrderDoc || !user) return;
+    if (isLoadingMoreOrders || deepOrdersRef.current || !hasMoreOrders || !lastOrderDoc || !user) return;
     setIsLoadingMoreOrders(true);
     try {
       const ordersQuery = query(
@@ -918,6 +966,8 @@ export function usePortalSession() {
     orders,
     hasMoreOrders,
     isLoadingMoreOrders,
+    isDeepLoadingOrders,
+    loadOrdersDeep,
     loadMoreOrders,
     featuredProductsData,
     showFeatured,

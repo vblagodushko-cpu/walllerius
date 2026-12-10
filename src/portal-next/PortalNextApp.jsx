@@ -7,6 +7,7 @@ import { productMatchesListQuery } from '../utils/articleMatch.js';
 import { EMPTY_STOCK_SEARCH, searchStockIndex, stockSearchChips, stockSearchCount } from '../utils/catalogSearch.js';
 import FeaturedProductCards from '../components/FeaturedProductCards.jsx';
 import OrderHistory from '../OrderHistory.jsx';
+import OrdersView from './OrdersView.jsx';
 import SettlementsPage from '../SettlementsPage.jsx';
 import useDebouncedValue from '../admin/hooks/useDebouncedValue.js';
 import { FEATURED_GROUP_ID, usePortalSession } from './usePortalSession.js';
@@ -539,16 +540,20 @@ export default function PortalNextApp() {
         ) : null}
 
         {view === 'orders' ? (
-          <OrderHistory
-            orders={session.orders}
-            onFetchMore={session.loadMoreOrders}
-            hasMore={session.hasMoreOrders}
-            isFetchingMore={session.isLoadingMoreOrders}
-            selectedCurrency={session.selectedCurrency}
-            uahRate={session.uahRate}
-            onRepeat={onRepeat}
-            focusOrderId={focusOrderId}
-          />
+          isDesktop ? (
+            <OrdersView session={session} onRepeat={onRepeat} focusOrderId={focusOrderId} />
+          ) : (
+            <OrderHistory
+              orders={session.orders}
+              onFetchMore={session.loadMoreOrders}
+              hasMore={session.hasMoreOrders}
+              isFetchingMore={session.isLoadingMoreOrders}
+              selectedCurrency={session.selectedCurrency}
+              uahRate={session.uahRate}
+              onRepeat={onRepeat}
+              focusOrderId={focusOrderId}
+            />
+          )
         ) : null}
 
         {view === 'settlements' ? (

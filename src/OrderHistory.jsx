@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 
-const OrderHistory = ({ orders, onFetchMore, hasMore, isFetchingMore, selectedCurrency = 'EUR', uahRate = null, onRepeat = null, focusOrderId = null }) => {
+const OrderHistory = ({
+  orders, onFetchMore, hasMore, isFetchingMore, selectedCurrency = 'EUR', uahRate = null, onRepeat = null, focusOrderId = null,
+  title = 'Історія замовлень', emptyText = 'У вас ще немає жодного замовлення.', orderExtra = null, highlightItem = null,
+}) => {
   const [expandedOrderId, setExpandedOrderId] = useState(null);
   const toggleOrder = (orderId) => setExpandedOrderId(expandedOrderId === orderId ? null : orderId);
   useEffect(() => {
@@ -33,9 +36,9 @@ const OrderHistory = ({ orders, onFetchMore, hasMore, isFetchingMore, selectedCu
 
   return (
     <div className="bg-white p-6 rounded-lg shadow-md">
-      <h2 className="text-2xl font-bold mb-4">Історія замовлень</h2>
+      <h2 className="text-2xl font-bold mb-4">{title}</h2>
       {orders.length === 0 ? (
-        <p className="text-gray-500">У вас ще немає жодного замовлення.</p>
+        <p className="text-gray-500">{emptyText}</p>
       ) : (
         <div className="space-y-4">
           {orders.map(order => {
@@ -56,6 +59,7 @@ const OrderHistory = ({ orders, onFetchMore, hasMore, isFetchingMore, selectedCu
                         </span>
                       )}
                     </div>
+                    {orderExtra ? orderExtra(order) : null}
                 </div>
                   <div className="flex items-center gap-4 flex-wrap">
                     <span className={`px-3 py-1 text-xs font-semibold rounded-full ${statusColor(order.status)}`}>
@@ -114,7 +118,7 @@ const OrderHistory = ({ orders, onFetchMore, hasMore, isFetchingMore, selectedCu
                             const itemTotal = itemPrice * itemQty;
                             
                             return (
-                              <tr key={i} className="hover:bg-gray-50">
+                              <tr key={i} className={highlightItem && highlightItem(item) ? 'bg-amber-50 hover:bg-amber-100' : 'hover:bg-gray-50'}>
                                 <td className="py-3 px-4">
                                   <p className="font-medium text-gray-900">{item.name}</p>
                                   <p className="text-xs text-gray-500 mt-1">{item.brand} / {item.id}</p>
