@@ -32,6 +32,7 @@ export default function MasterSearchBox({
   showReset,
   onReset,
   tone = 'next',
+  onFocusChange,
 }) {
   const classic = tone === 'classic';
   const debounced = useDebouncedValue(value, 300);
@@ -40,6 +41,7 @@ export default function MasterSearchBox({
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const boxRef = useRef(null);
+  const inputRef = useRef(null);
   const panelRef = useRef(null);
   const requestId = useRef(0);
   const suppressRef = useRef('');
@@ -120,6 +122,7 @@ export default function MasterSearchBox({
     dismissNew();
     suppressRef.current = item.id;
     requestId.current += 1;
+    inputRef.current?.blur();
     setOpen(false);
     setActive(-1);
     onPick(item);
@@ -153,6 +156,7 @@ export default function MasterSearchBox({
         requestId.current += 1;
         setOpen(false);
         setActive(-1);
+        inputRef.current?.blur();
         onSearch();
       }}
     >
@@ -163,6 +167,7 @@ export default function MasterSearchBox({
           </span>
         ) : null}
         <input
+          ref={inputRef}
           type="search"
           value={value}
           onChange={(event) => {
@@ -171,16 +176,33 @@ export default function MasterSearchBox({
             if (event.target.value.trim()) dismissNew();
           }}
           onFocus={() => {
+            onFocusChange?.(true);
             if (items.length || (debounced.trim().length >= 2 && debounced.trim() !== suppressRef.current)) setOpen(true);
           }}
+          onBlur={() => onFocusChange?.(false)}
           onKeyDown={onKeyDown}
           placeholder="Артикул або назва"
           className={classic
             ? `h-10 w-full rounded-lg border px-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500 ${showNew ? 'border-indigo-400 bg-indigo-50 ring-2 ring-indigo-200' : 'border-gray-200'}`
-            : `w-full rounded-xl border px-3 py-2 text-sm outline-none focus:border-indigo-500 ${showNew ? 'border-indigo-400 bg-indigo-50 ring-2 ring-indigo-200' : 'border-stone-200'}`}
+            : `w-full rounded-xl border px-3 py-2 text-sm outline-none focus:border-indigo-500 [&::-webkit-search-cancel-button]:appearance-none ${showReset ? 'pr-9 md:pr-3' : ''} ${showNew ? 'border-indigo-400 bg-indigo-50 ring-2 ring-indigo-200' : 'border-stone-200'}`}
           aria-autocomplete="list"
           aria-expanded={open}
         />
+        {showReset && !classic ? (
+          <button
+            type="button"
+            aria-label="Скинути пошук"
+            className="absolute right-1 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-lg leading-none text-stone-500 active:bg-stone-100 md:hidden"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => {
+              suppressRef.current = '';
+              setOpen(false);
+              onReset();
+            }}
+          >
+            ×
+          </button>
+        ) : null}
         {open && place ? createPortal(
           <div
             ref={panelRef}
@@ -213,7 +235,7 @@ export default function MasterSearchBox({
           document.body,
         ) : null}
       </div>
-      <button type="submit" disabled={searching} className={classic
+      <button type="submit" disabled={searching} onMouseDown={(event) => event.preventDefault()} className={classic
         ? 'h-10 shrink-0 rounded-lg bg-indigo-600 px-3 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 sm:px-4'
         : 'rounded-xl bg-indigo-700 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-800 disabled:opacity-50'}>
         {searching ? '…' : 'Знайти'}
@@ -221,7 +243,7 @@ export default function MasterSearchBox({
       {showReset ? (
         <button
           type="button"
-          className="rounded-xl px-2 py-2 text-sm text-stone-600 hover:bg-stone-100"
+          className={`rounded-xl px-2 py-2 text-sm text-stone-600 hover:bg-stone-100 ${classic ? '' : 'hidden md:inline-block'}`}
           onClick={() => {
             suppressRef.current = '';
             setOpen(false);

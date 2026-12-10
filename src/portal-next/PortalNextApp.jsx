@@ -85,6 +85,7 @@ export default function PortalNextApp() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState('groups');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [toast, setToast] = useState(null);
   const [notice, setNotice] = useState(null);
   const [focusOrderId, setFocusOrderId] = useState(null);
@@ -375,6 +376,7 @@ export default function PortalNextApp() {
             value={session.articleSearch}
             onChange={session.setArticleSearch}
             onSearch={() => runArticleSearch()}
+            onFocusChange={setSearchFocused}
             onPick={pickMasterProduct}
             searching={session.isSearchingArticle}
             showReset={Boolean(session.articleSearch || session.isArticleSearchActive)}
@@ -382,7 +384,7 @@ export default function PortalNextApp() {
           />
           <button
             type="button"
-            className="relative shrink-0 rounded-xl bg-indigo-700 px-3.5 py-2.5 text-sm font-medium text-white active:bg-indigo-800 md:hidden"
+            className={`relative shrink-0 rounded-xl bg-indigo-700 px-3.5 py-2.5 text-sm font-medium text-white active:bg-indigo-800 md:hidden ${searchFocused ? 'hidden' : ''}`}
             aria-label={qtyCount ? `Кошик, позицій: ${qtyCount}` : 'Кошик'}
             onClick={() => setCartOpen(true)}
           >
