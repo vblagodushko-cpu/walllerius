@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { toleranceTagsForQuery, canonicalFromAlias, choicesFor, sortChoices, BRAND_ORDER, categoryKind, profileCategory } = require("./shared/toleranceResolve.cjs");
-const { normalizeToleranceTags } = require("./shared/tolerances");
+const { normalizeToleranceTags } = require("./shared/tolerances.js");
 const { matchMasterPhrase } = require("./articleKey");
 
 test("номер тари VAG зводиться до тега групи", () => {
@@ -52,7 +52,7 @@ test("бренди і допуски йдуть одним порядком", ()
   assert.ok(vw.indexOf("АКПП") < vw.lastIndexOf("Руль"));
   assert.deepEqual(
     choicesFor("FORD").filter((choice) => choice.kind === "engine").map((choice) => choice.id),
-    ["WSS-M2C913-C", "WSS-M2C913-D", "WSS-M2C934-B", "WSS-M2C948-B", "WSS-M2C950-A"]
+    ["WSS-M2C913-C", "WSS-M2C913-D", "WSS-M2C917-A", "WSS-M2C934-B", "WSS-M2C946-A", "WSS-M2C948-B", "WSS-M2C950-A"]
   );
   assert.deepEqual(
     choicesFor("API").filter((choice) => choice.kind === "gear").map((choice) => choice.group),
@@ -64,8 +64,28 @@ test("бренди і допуски йдуть одним порядком", ()
   assert.equal(choicesFor("MAN").find((choice) => choice.id === "341").group, "МКПП");
   assert.equal(choicesFor("MAN").find((choice) => choice.id === "M3275").kind, "engine");
   assert.equal(choicesFor("DOT").every((choice) => choice.group === "Гальма"), true);
-  assert.equal(choicesFor("GM").every((choice) => choice.kind === "engine"), true);
+  assert.ok(choicesFor("GM").some((choice) => choice.kind === "engine"));
+  assert.ok(choicesFor("GM").some((choice) => choice.id === "DEXRON-III" && choice.kind === "gear"));
   assert.equal(choicesFor("ACEA").every((choice) => choice.kind === "engine"), true);
+});
+
+test("розширені коди імпорту зводяться до кнопок", () => {
+  assert.ok(toleranceTagsForQuery("G055175").includes("VW:G055175"));
+  assert.ok(toleranceTagsForQuery("G060175").includes("VW:G055175"));
+  assert.ok(toleranceTagsForQuery("G052529").includes("VW:G055529"));
+  assert.ok(toleranceTagsForQuery("G055512").includes("VW:G052512"));
+  assert.ok(toleranceTagsForQuery("DEXRON III").includes("GM:DEXRON-III"));
+  assert.ok(toleranceTagsForQuery("ATF WS").includes("TOYOTA:ATF-WS"));
+  assert.ok(toleranceTagsForQuery("DCTF-1").includes("BMW:DCTF-1"));
+  assert.ok(normalizeToleranceTags(["API:TC", "JASO:FB", "ASTM:D3306", "BS:6580", "NLGI:2", "VOLVO:VDS-3"]).includes("API:TC"));
+  assert.deepEqual(
+    normalizeToleranceTags(["ACEA:A5", "ACEA:B5"]).sort(),
+    ["ACEA:A5", "ACEA:B5"].sort()
+  );
+  assert.ok(choicesFor("ACEA").find((choice) => choice.id === "A5/B5").codes.includes("A5"));
+  assert.equal(categoryKind("Пластичне мастило"), "grease");
+  assert.equal(categoryKind("Охолоджуюча рідина"), "coolant");
+  assert.equal(profileCategory("adblue"), "AdBlue");
 });
 
 test("тег з номером тари зберігається без суфікса", () => {
