@@ -255,6 +255,14 @@ export default function PortalNextApp() {
     <div className="min-h-screen bg-stone-100 pb-24 text-stone-900 md:pb-8">
       <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-3 px-4 py-3 lg:px-6">
+          <button
+            type="button"
+            className="hidden shrink-0 md:block"
+            aria-label="OLIMP, на головну"
+            onClick={() => { setView('products'); session.clearArticleSearch(); setNotice(null); }}
+          >
+            <img src="/olimp-logo.png" alt="OLIMP" className="h-9 w-auto" />
+          </button>
           <MasterSearchBox
             value={session.articleSearch}
             onChange={session.setArticleSearch}
@@ -281,6 +289,19 @@ export default function PortalNextApp() {
           </div>
         </div>
         <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-2 px-4 pb-3 lg:px-6">
+          <nav className="hidden items-center gap-1 md:flex">
+            {VIEWS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setView(item.id)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm ${view === item.id ? 'bg-indigo-700 text-white' : 'text-stone-600 hover:bg-stone-100'}`}
+              >
+                {item.label}
+                {item.id === 'profile' ? <PriceNewsMark /> : null}
+              </button>
+            ))}
+          </nav>
           <BalanceChip code="UAH" amount={session.balances.UAH} known={session.hasBalances} onOpen={() => openLedger('UAH')} />
           <BalanceChip code="EUR" amount={session.balances.EUR} known={session.hasBalances} onOpen={() => openLedger('EUR')} />
           {session.uahRate ? <span className="text-xs text-stone-500">Курс {Number(session.uahRate).toFixed(2)}</span> : null}
@@ -319,19 +340,6 @@ export default function PortalNextApp() {
               </button>
             </div>
           </div>
-          <nav className="hidden items-center gap-1 md:flex">
-            {VIEWS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setView(item.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm ${view === item.id ? 'bg-indigo-700 text-white' : 'text-stone-600 hover:bg-stone-100'}`}
-              >
-                {item.label}
-                {item.id === 'profile' ? <PriceNewsMark /> : null}
-              </button>
-            ))}
-          </nav>
         </div>
       </header>
 

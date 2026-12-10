@@ -48,7 +48,6 @@ export default function ProfilePanel({ client, user, onChangePassword, changing,
           <Field label="Телефон" value={client?.phone || user?.phoneNumber} />
           <Field label="Email" value={client?.email || user?.email} />
           <Field label="Адреса" value={client?.address} />
-          <Field label="Категорія ціни" value={client?.priceType} />
         </div>
         <p className="mt-4 text-sm text-stone-500">
           Вхід у портал — номер телефону у форматі 050XXXXXXX і пароль.
