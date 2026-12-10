@@ -19,6 +19,7 @@ export default function CatalogSidebar({
   onOpenBrand,
   stockPanel = null,
   onClose,
+  inline = false,
 }) {
   const mode = layout === 'search'
     ? 'stock'
@@ -34,10 +35,12 @@ export default function CatalogSidebar({
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-2xl border border-stone-200 bg-white p-3">
-      <div className="mb-3 flex items-center justify-between gap-2 md:hidden">
-        <span className="text-sm font-semibold text-stone-900">Каталог</span>
-        <button type="button" className="rounded-lg px-2 py-1 text-lg leading-none text-stone-500 hover:bg-stone-100" onClick={onClose} aria-label="Закрити каталог">×</button>
-      </div>
+      {inline ? null : (
+        <div className="mb-3 flex items-center justify-between gap-2 md:hidden">
+          <span className="text-sm font-semibold text-stone-900">Каталог</span>
+          <button type="button" className="rounded-lg px-2 py-1 text-lg leading-none text-stone-500 hover:bg-stone-100" onClick={onClose} aria-label="Закрити каталог">×</button>
+        </div>
+      )}
       {layout === 'search' ? (
         <p className="mb-2 px-1 text-sm font-semibold text-stone-900">Бренди</p>
       ) : (
@@ -60,7 +63,7 @@ export default function CatalogSidebar({
               <div key={group.id} className="overflow-hidden rounded-xl border border-stone-200">
                 <button
                   type="button"
-                  className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm font-medium ${isSelected ? 'bg-indigo-50 text-indigo-800' : 'hover:bg-stone-50'}`}
+                  className={`flex w-full items-center justify-between gap-2 px-3 py-3 text-left text-sm font-medium md:py-2 ${isSelected ? 'bg-indigo-50 text-indigo-800' : 'hover:bg-stone-50'}`}
                   onClick={() => onOpenGroup(group)}
                 >
                   <span className="truncate">{group.name || group.id}</span>
@@ -74,7 +77,7 @@ export default function CatalogSidebar({
                       <button
                         key={brandName}
                         type="button"
-                        className={`block w-full px-4 py-2 text-left text-sm ${selectedBrand === brandName ? 'bg-indigo-50 font-medium text-indigo-800' : 'hover:bg-stone-50'}`}
+                        className={`block w-full px-4 py-3 text-left text-sm md:py-2 ${selectedBrand === brandName ? 'bg-indigo-50 font-medium text-indigo-800' : 'hover:bg-stone-50'}`}
                         onClick={() => onOpenBrand(brandName)}
                       >
                         {brandName}
@@ -98,12 +101,12 @@ export default function CatalogSidebar({
             placeholder="Пошук бренда"
             className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
           />
-          <div className="min-h-0 flex-1 space-y-1 overflow-auto">
+          <div className={`min-h-0 flex-1 space-y-1 overflow-auto ${inline ? 'max-h-[60vh]' : ''}`}>
             {visibleBrands.map((b) => (
               <button
                 key={b.id || b.name}
                 type="button"
-                className={`block w-full rounded-xl px-3 py-2 text-left text-sm ${selectedBrand === b.name ? 'bg-indigo-50 font-medium text-indigo-800' : 'hover:bg-stone-50'}`}
+                className={`block w-full rounded-xl px-3 py-3 text-left text-sm md:py-2 ${selectedBrand === b.name ? 'bg-indigo-50 font-medium text-indigo-800' : 'hover:bg-stone-50'}`}
                 onClick={() => onOpenBrand(b.name)}
               >
                 {b.name}
