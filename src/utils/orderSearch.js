@@ -1,4 +1,6 @@
-// Пошук і фільтри по історії замовлень клієнта. Працює над уже завантаженими замовленнями.
+// Пошук і фільтри по замовленнях клієнта, уже завантажених за вибраний період.
+
+export const MAX_RANGE_DAYS = 366;
 
 export function orderTimeMs(order) {
   const ts = order?.createdAt;
@@ -6,10 +8,6 @@ export function orderTimeMs(order) {
   if (Number.isFinite(seconds) && seconds > 0) return seconds * 1000;
   if (typeof ts?.toMillis === 'function') return ts.toMillis();
   return 0;
-}
-
-export function brandKey(value) {
-  return String(value ?? '').replace(/[\s\u00A0]+/g, ' ').trim().toLowerCase();
 }
 
 function compact(value) {
@@ -20,14 +18,10 @@ export function queryTokens(query) {
   return String(query ?? '').toLowerCase().split(/\s+/).map((t) => t.trim()).filter(Boolean);
 }
 
-function itemHaystack(item) {
-  const text = `${item?.name ?? ''} ${item?.brand ?? ''} ${item?.id ?? ''}`.toLowerCase();
-  return { text, flat: compact(text) };
-}
-
 export function itemMatchesQuery(item, tokens) {
   if (!tokens.length) return true;
-  const { text, flat } = itemHaystack(item);
+  const text = `${item?.name ?? ''} ${item?.brand ?? ''} ${item?.id ?? ''}`.toLowerCase();
+  const flat = compact(text);
   return tokens.every((token) => text.includes(token) || (compact(token) && flat.includes(compact(token))));
 }
 
@@ -38,64 +32,24 @@ function orderNumberMatches(order, tokens) {
 }
 
 /**
- * Повертає замовлення, що підходять, і позиції, які збіглися (для підсвітки).
- * Позиція збігається, якщо в ній є всі слова запиту і її бренд вибраний (коли бренди вибрані).
+ * Замовлення, що підходять під текст і статуси, та позиції, які збіглися (для підсвітки).
+ * Усі слова запиту мають бути в одній позиції. Одне слово-число може бути номером замовлення.
  */
-export function filterOrders(orders, { query = '', brands = null, statuses = null, sinceMs = 0 } = {}) {
+export function filterOrders(orders, { query = '', statuses = null } = {}) {
   const tokens = queryTokens(query);
-  const brandSet = brands && brands.size ? brands : null;
   const statusSet = statuses && statuses.size ? statuses : null;
   const result = [];
   (orders || []).forEach((order) => {
-    if (sinceMs && orderTimeMs(order) < sinceMs) return;
     if (statusSet && !statusSet.has(order.status)) return;
-    const items = Array.isArray(order.items) ? order.items : [];
-    if (!tokens.length && !brandSet) {
+    if (!tokens.length) {
       result.push({ order, matched: [] });
       return;
     }
-    const matched = items.filter((item) => (
-      (!brandSet || brandSet.has(brandKey(item.brand))) && itemMatchesQuery(item, tokens)
-    ));
-    const byNumber = !brandSet && orderNumberMatches(order, tokens);
-    if (matched.length || byNumber) result.push({ order, matched: byNumber && !matched.length ? [] : matched });
+    const items = Array.isArray(order.items) ? order.items : [];
+    const matched = items.filter((item) => itemMatchesQuery(item, tokens));
+    if (matched.length || orderNumberMatches(order, tokens)) result.push({ order, matched });
   });
   return result;
-}
-
-/** Бренди з кількістю замовлень. Вибір по брендах не враховується, щоб було видно, що дасть клік. */
-export function brandFacets(orders, { query = '', statuses = null, sinceMs = 0, selected = null } = {}) {
-  const base = filterOrders(orders, { query, statuses, sinceMs });
-  const spellings = new Map();
-  const counts = new Map();
-  base.forEach(({ order }) => {
-    const seen = new Set();
-    (order.items || []).forEach((item) => {
-      const key = brandKey(item.brand);
-      if (!key) return;
-      const tokens = queryTokens(query);
-      if (tokens.length && !itemMatchesQuery(item, tokens)) return;
-      const names = spellings.get(key) || new Map();
-      const name = String(item.brand).replace(/[\s\u00A0]+/g, ' ').trim();
-      names.set(name, (names.get(name) || 0) + 1);
-      spellings.set(key, names);
-      if (!seen.has(key)) {
-        seen.add(key);
-        counts.set(key, (counts.get(key) || 0) + 1);
-      }
-    });
-  });
-  const picked = selected || new Set();
-  picked.forEach((key) => { if (!counts.has(key)) counts.set(key, 0); });
-  return [...counts.entries()]
-    .map(([key, count]) => {
-      const names = spellings.get(key);
-      const name = names
-        ? [...names.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0]
-        : key;
-      return { key, name, count, active: picked.has(key) };
-    })
-    .sort((a, b) => a.name.localeCompare(b.name, 'uk'));
 }
 
 export function statusFacets(orders, { selected = null } = {}) {
@@ -111,10 +65,37 @@ export function statusFacets(orders, { selected = null } = {}) {
     .sort((a, b) => b.count - a.count || a.status.localeCompare(b.status, 'uk'));
 }
 
-export function periodStartMs(months, now = Date.now()) {
-  const n = Number(months);
-  if (!Number.isFinite(n) || n <= 0) return 0;
-  const date = new Date(now);
-  date.setMonth(date.getMonth() - n);
-  return date.getTime();
+function parseLocalDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+  if (!match) return null;
+  const [, y, m, d] = match.map(Number);
+  const date = new Date(y, m - 1, d);
+  return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d ? date : null;
+}
+
+/** Межі періоду в мс: від початку дня «від» до кінця дня «до» (за місцевим часом). */
+export function rangeFromDates(from, to) {
+  const start = parseLocalDate(from);
+  const end = parseLocalDate(to);
+  if (!start || !end) return { error: 'Оберіть дату початку і кінця періоду.' };
+  if (start > end) return { error: 'Дата початку має бути не пізніше дати кінця.' };
+  const fromMs = start.getTime();
+  const toMs = new Date(end.getFullYear(), end.getMonth(), end.getDate(), 23, 59, 59, 999).getTime();
+  if ((toMs - fromMs) / 86400000 > MAX_RANGE_DAYS) return { error: 'Звузьте період: не більше 12 місяців за один пошук.' };
+  return { fromMs, toMs };
+}
+
+export function dateInputValue(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Швидкі періоди для календаря: [від, до] у форматі YYYY-MM-DD. */
+export function presetRange(kind, now = new Date()) {
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (kind === 'month') return [dateInputValue(new Date(end.getFullYear(), end.getMonth(), 1)), dateInputValue(end)];
+  const months = kind === 'year' ? 12 : 3;
+  const start = new Date(end.getFullYear(), end.getMonth() - months, end.getDate());
+  return [dateInputValue(start), dateInputValue(end)];
 }

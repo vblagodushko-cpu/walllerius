@@ -1,61 +1,79 @@
-// Історія замовлень на десктопі: ліворуч пошук і фільтри, праворуч список.
-import React, { useEffect, useMemo, useState } from 'react';
+// Історія замовлень на десктопі: ліворуч пошук за періодом і текстом, праворуч список.
+import React, { useMemo, useState } from 'react';
 import OrderHistory from '../OrderHistory.jsx';
-import useDebouncedValue from '../admin/hooks/useDebouncedValue.js';
 import {
-  brandFacets, brandKey, filterOrders, orderTimeMs, periodStartMs, queryTokens, itemMatchesQuery, statusFacets,
+  filterOrders, itemMatchesQuery, presetRange, queryTokens, rangeFromDates, statusFacets,
 } from '../utils/orderSearch.js';
 
-const PERIODS = [
-  { id: '0', label: 'Весь час' },
-  { id: '3', label: '3 місяці' },
-  { id: '6', label: '6 місяців' },
-  { id: '12', label: '12 місяців' },
+const PRESETS = [
+  { id: 'month', label: 'Цей місяць' },
+  { id: '3m', label: '3 місяці' },
+  { id: 'year', label: 'Рік' },
 ];
 
-function toggleInSet(set, value) {
-  const next = new Set(set);
-  if (next.has(value)) next.delete(value);
-  else next.add(value);
-  return next;
+function formatDate(value) {
+  const [y, m, d] = String(value || '').split('-');
+  return y && m && d ? `${d}.${m}.${y}` : '';
 }
 
 export default function OrdersView({ session, onRepeat, focusOrderId }) {
-  const { orders, hasMoreOrders, isDeepLoadingOrders, loadOrdersDeep } = session;
-  const [query, setQuery] = useState('');
-  const [period, setPeriod] = useState('0');
-  const [brands, setBrands] = useState(() => new Set());
+  const { orders, hasMoreOrders, fetchOrdersInRange } = session;
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [text, setText] = useState('');
   const [statuses, setStatuses] = useState(() => new Set());
-  const debouncedQuery = useDebouncedValue(query, 400);
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState('');
+  const [applied, setApplied] = useState(null);
 
-  const tokens = useMemo(() => queryTokens(debouncedQuery), [debouncedQuery]);
-  const sinceMs = useMemo(() => periodStartMs(period), [period]);
-  const active = Boolean(tokens.length || brands.size || statuses.size || sinceMs);
-  const itemFilterActive = Boolean(tokens.length || brands.size);
-
-  useEffect(() => {
-    if (active) loadOrdersDeep({ sinceMs });
-  }, [active, sinceMs, loadOrdersDeep]);
-
+  const tokens = useMemo(() => queryTokens(applied?.text), [applied]);
+  const found = applied?.result?.orders || [];
   const rows = useMemo(
-    () => filterOrders(orders, { query: debouncedQuery, brands, statuses, sinceMs }),
-    [orders, debouncedQuery, brands, statuses, sinceMs]
+    () => (applied ? filterOrders(found, { query: applied.text, statuses }) : []),
+    [applied, found, statuses]
   );
-  const brandList = useMemo(
-    () => brandFacets(orders, { query: debouncedQuery, statuses, sinceMs, selected: brands }),
-    [orders, debouncedQuery, statuses, sinceMs, brands]
-  );
-  const statusList = useMemo(() => statusFacets(orders, { selected: statuses }), [orders, statuses]);
+  const statusList = useMemo(() => statusFacets(found, { selected: statuses }), [found, statuses]);
   const matchedByOrder = useMemo(() => new Map(rows.map((row) => [row.order.id, row.matched])), [rows]);
 
-  const oldest = orderTimeMs(orders[orders.length - 1]);
-  const canSearchDeeper = active && hasMoreOrders && !isDeepLoadingOrders && !(sinceMs && oldest && oldest < sinceMs);
+  const submit = async (event) => {
+    event.preventDefault();
+    if (searching) return;
+    const range = rangeFromDates(from, to);
+    if (range.error) {
+      setError(range.error);
+      return;
+    }
+    setError('');
+    setSearching(true);
+    try {
+      const result = await fetchOrdersInRange(range.fromMs, range.toMs);
+      setStatuses(new Set());
+      setApplied({ text: text.trim(), from, to, result });
+    } catch {
+      setError('Не вдалося завантажити замовлення. Спробуйте ще раз.');
+    } finally {
+      setSearching(false);
+    }
+  };
 
-  const highlightItem = itemFilterActive
-    ? (item) => (!brands.size || brands.has(brandKey(item.brand))) && itemMatchesQuery(item, tokens)
-    : null;
+  const reset = () => {
+    setFrom('');
+    setTo('');
+    setText('');
+    setStatuses(new Set());
+    setError('');
+    setApplied(null);
+  };
 
-  const orderExtra = itemFilterActive
+  const applyPreset = (kind) => {
+    const [start, end] = presetRange(kind);
+    setFrom(start);
+    setTo(end);
+    setError('');
+  };
+
+  const highlightItem = tokens.length ? (item) => itemMatchesQuery(item, tokens) : null;
+  const orderExtra = tokens.length
     ? (order) => {
       const matched = matchedByOrder.get(order.id) || [];
       if (!matched.length) return null;
@@ -73,54 +91,90 @@ export default function OrdersView({ session, onRepeat, focusOrderId }) {
     }
     : null;
 
-  const reset = () => {
-    setQuery('');
-    setPeriod('0');
-    setBrands(new Set());
-    setStatuses(new Set());
-  };
+  const inputClass = 'w-full rounded-xl border border-stone-200 px-3 py-1.5 text-sm outline-none focus:border-indigo-400';
 
   return (
     <div className="md:grid md:grid-cols-[clamp(15rem,19vw,19rem)_minmax(0,1fr)] md:gap-4">
       <aside className="min-w-0 md:sticky md:top-32 md:self-start">
-        <div className="max-h-[calc(100vh-9rem)] space-y-4 overflow-auto rounded-2xl border border-stone-200 bg-white p-3">
+        <form onSubmit={submit} className="max-h-[calc(100vh-9rem)] space-y-4 overflow-auto rounded-2xl border border-stone-200 bg-white p-3">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="text-sm font-semibold text-stone-900">Пошук по замовленнях</h2>
-            <button type="button" className="text-sm text-stone-500 hover:text-stone-800 disabled:opacity-40" disabled={!query && !brands.size && !statuses.size && period === '0'} onClick={reset}>
+            <button
+              type="button"
+              className="text-sm text-stone-500 hover:text-stone-800 disabled:opacity-40"
+              disabled={!applied && !from && !to && !text}
+              onClick={reset}
+            >
               Скинути
             </button>
           </div>
 
+          <fieldset>
+            <legend className="text-xs font-semibold uppercase tracking-wide text-stone-500">Період</legend>
+            <div className="mt-1.5 grid grid-cols-2 gap-2">
+              <label className="text-[11px] text-stone-500">
+                Від
+                <input type="date" value={from} max={to || undefined} onChange={(e) => { setFrom(e.target.value); setError(''); }} className={`${inputClass} mt-0.5`} />
+              </label>
+              <label className="text-[11px] text-stone-500">
+                До
+                <input type="date" value={to} min={from || undefined} onChange={(e) => { setTo(e.target.value); setError(''); }} className={`${inputClass} mt-0.5`} />
+              </label>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => applyPreset(preset.id)}
+                  className="rounded-full border border-stone-200 bg-white px-2.5 py-0.5 text-xs text-stone-700 hover:border-indigo-300"
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+
           <div>
+            <label className="text-xs font-semibold uppercase tracking-wide text-stone-500" htmlFor="orders-text">Артикул або назва</label>
             <input
+              id="orders-text"
               type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Бренд, артикул або назва"
-              aria-label="Пошук по замовленнях"
-              className="w-full rounded-xl border border-stone-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              placeholder="Необов’язково"
+              className={`${inputClass} mt-1.5`}
             />
-            <p className="mt-1 text-[11px] text-stone-400">Усі слова шукаються в одній позиції. Також можна ввести номер замовлення.</p>
+            <p className="mt-1 text-[11px] text-stone-400">Усі слова шукаються в одній позиції. Без тексту показуються всі замовлення за період.</p>
           </div>
 
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Період</h3>
-            <select
-              value={period}
-              onChange={(e) => setPeriod(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-stone-200 px-2 py-1.5 text-sm"
-            >
-              {PERIODS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </select>
-          </div>
+          {error ? <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
 
-          {statusList.length > 1 ? (
+          <button
+            type="submit"
+            disabled={searching}
+            className="w-full rounded-xl bg-indigo-700 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-800 disabled:opacity-60"
+          >
+            {searching ? 'Шукаємо…' : 'Шукати'}
+          </button>
+
+          {applied && statusList.length > 1 ? (
             <div>
               <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Статус</h3>
               <div className="mt-1.5 space-y-0.5">
                 {statusList.map((item) => (
                   <label key={item.status} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm text-stone-700 hover:bg-stone-50">
-                    <input type="checkbox" className="h-4 w-4 rounded border-stone-300 text-indigo-700" checked={item.active} onChange={() => setStatuses((cur) => toggleInSet(cur, item.status))} />
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-stone-300 text-indigo-700"
+                      checked={item.active}
+                      onChange={() => setStatuses((cur) => {
+                        const next = new Set(cur);
+                        if (next.has(item.status)) next.delete(item.status);
+                        else next.add(item.status);
+                        return next;
+                      })}
+                    />
                     <span className="min-w-0 flex-1 truncate">{item.status}</span>
                     <span className="text-[11px] text-stone-400">{item.count}</span>
                   </label>
@@ -128,57 +182,42 @@ export default function OrdersView({ session, onRepeat, focusOrderId }) {
               </div>
             </div>
           ) : null}
-
-          {brandList.length ? (
-            <div>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-stone-500">Бренд</h3>
-              <div className="mt-1.5 max-h-64 space-y-0.5 overflow-auto rounded-xl border border-stone-100 p-1">
-                {brandList.map((item) => {
-                  const empty = !item.active && !item.count;
-                  return (
-                    <label key={item.key} className={`flex items-center gap-2 rounded-lg px-2 py-1 text-sm ${empty ? 'cursor-not-allowed text-stone-300' : 'cursor-pointer text-stone-700 hover:bg-stone-50'}`}>
-                      <input type="checkbox" className="h-4 w-4 rounded border-stone-300 text-indigo-700" checked={item.active} disabled={empty} onChange={() => setBrands((cur) => toggleInSet(cur, item.key))} />
-                      <span className="min-w-0 flex-1 truncate">{item.name}</span>
-                      <span className="text-[11px] text-stone-400">{item.count}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-        </div>
+        </form>
       </aside>
 
       <section className="min-w-0 max-w-[1100px]">
-        <p className="mb-2 px-1 text-sm text-stone-600" aria-live="polite">
-          {isDeepLoadingOrders
-            ? `Шукаємо в історії… знайдено ${rows.length}`
-            : active
-              ? `Знайдено замовлень: ${rows.length} (перевірено ${orders.length})`
-              : `Показано ${orders.length}${hasMoreOrders ? '+' : ''} замовлень`}
-        </p>
-        <OrderHistory
-          orders={rows.map((row) => row.order)}
-          onFetchMore={session.loadMoreOrders}
-          hasMore={!active && hasMoreOrders}
-          isFetchingMore={session.isLoadingMoreOrders}
-          selectedCurrency={session.selectedCurrency}
-          uahRate={session.uahRate}
-          onRepeat={onRepeat}
-          focusOrderId={focusOrderId}
-          title={active ? 'Результати пошуку' : 'Історія замовлень'}
-          emptyText={active ? 'Нічого не знайдено. Змініть слова пошуку або зніміть частину фільтрів.' : 'У вас ще немає жодного замовлення.'}
-          orderExtra={orderExtra}
-          highlightItem={highlightItem}
-        />
-        {canSearchDeeper ? (
-          <div className="mt-3 rounded-2xl border border-dashed border-stone-300 bg-white px-4 py-3 text-center text-sm text-stone-600">
-            Перевірено останні {orders.length} замовлень, є старіші.
-            <button type="button" className="ml-2 font-medium text-indigo-700 hover:underline" onClick={() => loadOrdersDeep({ sinceMs })}>
-              Шукати глибше
-            </button>
-          </div>
-        ) : null}
+        {applied ? (
+          <>
+            <p className="mb-2 px-1 text-sm text-stone-600" aria-live="polite">
+              {formatDate(applied.from)} – {formatDate(applied.to)}: знайдено {rows.length} із {found.length} замовлень
+              {applied.text ? ` за запитом «${applied.text}»` : ''}.
+              {applied.result.truncated ? ' Показано лише перші 600 замовлень періоду, звузьте період.' : ''}
+            </p>
+            <OrderHistory
+              orders={rows.map((row) => row.order)}
+              hasMore={false}
+              selectedCurrency={session.selectedCurrency}
+              uahRate={session.uahRate}
+              onRepeat={onRepeat}
+              focusOrderId={focusOrderId}
+              title="Результати пошуку"
+              emptyText="Нічого не знайдено. Змініть період або слова пошуку."
+              orderExtra={orderExtra}
+              highlightItem={highlightItem}
+            />
+          </>
+        ) : (
+          <OrderHistory
+            orders={orders}
+            onFetchMore={session.loadMoreOrders}
+            hasMore={hasMoreOrders}
+            isFetchingMore={session.isLoadingMoreOrders}
+            selectedCurrency={session.selectedCurrency}
+            uahRate={session.uahRate}
+            onRepeat={onRepeat}
+            focusOrderId={focusOrderId}
+          />
+        )}
       </section>
     </div>
   );
