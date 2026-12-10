@@ -388,13 +388,11 @@ export default function PortalNextApp() {
                   ))}
                 </select>
               ) : null}
-              {isDesktop && section === 'search' ? null : (
-                <PortalListFilter
-                  value={listQuery}
-                  onChange={setListQuery}
-                  className="w-full sm:w-auto sm:min-w-[12rem] sm:flex-1"
-                />
-              )}
+              <PortalListFilter
+                value={listQuery}
+                onChange={setListQuery}
+                className="w-full sm:w-auto sm:min-w-[12rem] sm:flex-1"
+              />
               {stockMode || !legacyFilters ? null : (
                 <CatalogFilters
                   category={session.selectedCategory}

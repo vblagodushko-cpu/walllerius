@@ -4,7 +4,7 @@ import useDebouncedValue from '../admin/hooks/useDebouncedValue.js';
 import { groupToleranceChoices } from '../utils/tolerances.js';
 import { toggleValue } from '../utils/catalogSearch.js';
 
-export const EMPTY_SELECTION = { category: '', brands: [], viscosity: [], packs: [], tolerances: [], text: '' };
+export const EMPTY_SELECTION = { category: '', brands: [], viscosity: [], packs: [], tolerances: [] };
 
 export function FacetChip({ active, count, title, onClick, children }) {
   const empty = !active && !count;

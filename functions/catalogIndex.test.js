@@ -31,8 +31,6 @@ test("тільки товари з майстер-карткою, парамет
   assert.equal(index.categories[byDoc["fuchs-601234"][2][0]], "Моторні оливи");
   assert.equal(byDoc["fuchs-601234"][3], "5");
   assert.equal(byDoc["fuchs-601234"][6], FLAG_OWN | FLAG_OWN_OFFER);
-  assert.equal(byDoc["fuchs-601234"][7], "titan gt1 5w-30 5l 601234 600 999", "назва, артикул і синоніми в одному рядку");
-  assert.equal(byDoc["fuchs-601235"][7], "titan supersyn 1l 601235");
   assert.equal(byDoc["fuchs-600999"][6], FLAG_PARTNER | FLAG_PARTNER_OFFER);
   assert.equal(byDoc["fuchs-601235"][6], 0);
   assert.equal(byDoc["fuchs-601236"][6], FLAG_OWN_OFFER, "резерв з'їдає власний залишок");
@@ -62,11 +60,11 @@ test("прапорці наявності", () => {
 
 test("документ влазить у ліміт Firestore на реальному обсязі", () => {
   const many = Array.from({ length: 1500 }, (_, i) => ({
-    brand: `Brand ${i % 70}`, id: `ART${i}`, correctName: `Масло моторне Brand ${i % 70} Synthetic 5W-30 SN/CF ${i}L (шт.)`, categories: ["Моторні оливи"], pack: "4",
+    brand: `Brand ${i % 70}`, id: `ART${i}`, categories: ["Моторні оливи"], pack: "4",
     viscosityTags: ["SAE:5W-30"], toleranceTags: ["VW:504.00", "MB:229.51", "BMW:LL-04"],
   }));
   const products = many.map((card, i) => ({ docId: `brand-${i}-art${i}-long-doc-id`, brand: card.brand, id: card.id, offers: [{ supplier: "Мій склад", stock: 1 }] }));
   const index = buildCatalogIndex(many, products, norm);
   assert.equal(index.rows.length, 1500);
-  assert.ok(JSON.stringify(index.rows).length < 300_000);
+  assert.ok(JSON.stringify(index.rows).length < 200_000);
 });

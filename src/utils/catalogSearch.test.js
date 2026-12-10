@@ -87,39 +87,3 @@ test("чипи вибору знімаються по одному", () => {
   assert.deepEqual(chips[1].patch, { brands: [] });
   assert.equal(stockSearchCount(sel), 4);
 });
-
-const withText = decodeCatalogIndex({
-  ...raw,
-  rows: JSON.stringify([
-    ["c1", 0, [0], "1", [0], [2, 3, 4], OWN, "magnatec 5w-30 a3/b4 1l 15f9f7"],
-    ["c4", 0, [0], "4", [0], [2, 3], PARTNER, "edge 5w-30 ll 4l p999-g12"],
-    ["f5", 1, [0], "5", [1], [4], OWN | PARTNER, "titan gt1 5w-40 5l 601234"],
-    ["f1", 1, [0], "1", [0], [2], FLAG_OWN_OFFER, "titan supersyn 1l"],
-    ["m1", 2, [1], "1", [5], [], OWN, "mobilube 75w-90 1l"],
-  ]),
-});
-
-test("текстовий фільтр: усі слова в одній картці, разом з брендом", () => {
-  assert.equal(withText.hasText, true);
-  assert.equal(index.hasText, false, "старий індекс без назв");
-  assert.deepEqual(searchStockIndex(withText, { text: "titan 1l" }, ALL).docIds, ["f1"]);
-  assert.deepEqual(searchStockIndex(withText, { text: "castrol 5w-30" }, ALL).docIds, ["c1", "c4"]);
-  assert.deepEqual(searchStockIndex(withText, { text: "  TITAN  " }, ALL).docIds, ["f5", "f1"]);
-  assert.deepEqual(searchStockIndex(withText, { text: "нічого такого" }, ALL).docIds, []);
-});
-
-test("текст: артикул без роздільників і поєднання з параметрами та лічильниками", () => {
-  assert.deepEqual(searchStockIndex(withText, { text: "p999g12" }, ALL).docIds, ["c4"]);
-  const result = searchStockIndex(withText, { text: "titan", viscosity: ["SAE:5W-40"] }, ALL);
-  assert.deepEqual(result.docIds, ["f5"]);
-  assert.equal(count(result.brands, "name", "Fuchs"), 1);
-  assert.equal(count(result.brands, "name", "Castrol"), 0, "лічильники брендів враховують текст");
-});
-
-test("текст рахується як вибір і має чип", () => {
-  const sel = { text: "titan", brands: ["Fuchs"] };
-  assert.equal(stockSearchCount(sel), 2);
-  const chips = stockSearchChips(sel);
-  assert.equal(chips[0].label, "«titan»");
-  assert.deepEqual(chips[0].patch, { text: "" });
-});
