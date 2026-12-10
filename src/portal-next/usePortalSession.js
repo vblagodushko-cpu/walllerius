@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import {
-  collection, doc, getDoc, getDocs, limit, orderBy, query, startAfter, where,
+  collection, doc, documentId, getDoc, getDocs, limit, orderBy, query, startAfter, Timestamp, where,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
 import { auth, db, functions } from '../firebase-config.js';
@@ -18,9 +18,11 @@ import {
   WAREHOUSE_SUPPLIER,
 } from '../utils/cartStockWarning.js';
 import { calculateProductPrice } from '../utils/productPricing.js';
+import { decodeCatalogIndex } from '../utils/catalogSearch.js';
 
 const appId = import.meta.env.VITE_PROJECT_ID;
 const ORDERS_PAGE = 15;
+const ORDERS_RANGE_LIMIT = 600;
 export const FEATURED_GROUP_ID = '__featured__';
 
 function filterFeaturedWithWarehouseStock(products) {
@@ -33,24 +35,25 @@ function filterFeaturedWithWarehouseStock(products) {
     .filter(Boolean);
 }
 
-const MASTER_BRANDS_KEY = 'portalMasterBrands:v1';
-const MASTER_BRANDS_TTL_MS = 12 * 60 * 60 * 1000;
+const CATALOG_INDEX_KEY = 'portalCatalogIndex:v1';
+const CATALOG_INDEX_TTL_MS = 30 * 60 * 1000;
+const STOCK_PAGE_SIZE = 30;
 
-function readMasterBrandsCache() {
+function readCatalogIndexCache() {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(MASTER_BRANDS_KEY) || 'null');
-    if (!saved || !Array.isArray(saved.brands) || Date.now() - Number(saved.at || 0) > MASTER_BRANDS_TTL_MS) return null;
-    return saved.brands;
+    const saved = JSON.parse(sessionStorage.getItem(CATALOG_INDEX_KEY) || 'null');
+    if (!saved?.data || Date.now() - Number(saved.at || 0) > CATALOG_INDEX_TTL_MS) return null;
+    return decodeCatalogIndex(saved.data);
   } catch {
     return null;
   }
 }
 
-function writeMasterBrandsCache(brands) {
+function writeCatalogIndexCache(data) {
   try {
-    sessionStorage.setItem(MASTER_BRANDS_KEY, JSON.stringify({ at: Date.now(), brands }));
+    sessionStorage.setItem(CATALOG_INDEX_KEY, JSON.stringify({ at: Date.now(), data }));
   } catch {
-    /* приватний режим браузера */
+    /* приватний режим або переповнене сховище */
   }
 }
 
@@ -66,6 +69,7 @@ export function usePortalSession() {
   const [lastOrderDoc, setLastOrderDoc] = useState(null);
   const [hasMoreOrders, setHasMoreOrders] = useState(false);
   const [isLoadingMoreOrders, setIsLoadingMoreOrders] = useState(false);
+  const orderRangeCacheRef = useRef(new Map());
   const [balances, setBalances] = useState({ UAH: 0, EUR: 0 });
   const [selectedCurrency, setSelectedCurrencyState] = useState(() => localStorage.getItem('selectedCurrency') || 'EUR');
   const [uahRate, setUahRate] = useState(null);
@@ -90,10 +94,17 @@ export function usePortalSession() {
 
   const [productGroups, setProductGroups] = useState([]);
   const [allBrands, setAllBrands] = useState([]);
-  const [masterBrands, setMasterBrands] = useState(() => readMasterBrandsCache() || []);
-  const [masterBrandsLoading, setMasterBrandsLoading] = useState(false);
-  const [masterBrandsError, setMasterBrandsError] = useState('');
-  const masterBrandsLoadedRef = useRef(masterBrands.length > 0);
+  const [catalogIndex, setCatalogIndex] = useState(readCatalogIndexCache);
+  const [catalogIndexLoading, setCatalogIndexLoading] = useState(false);
+  const [catalogIndexError, setCatalogIndexError] = useState('');
+  const catalogIndexLoadedRef = useRef(Boolean(catalogIndex));
+  const [stockSearchActive, setStockSearchActive] = useState(false);
+  const [stockHasMore, setStockHasMore] = useState(false);
+  const stockIdsRef = useRef([]);
+  const stockOffsetRef = useRef(0);
+  const stockRequestRef = useRef(0);
+  const stockActiveRef = useRef(false);
+  const stockProductCacheRef = useRef(new Map());
   const [categories, setCategories] = useState([]);
 
   const [showOnlyInStock, setShowOnlyInStockState] = useState(() => localStorage.getItem('showOnlyInStock') === 'true');
@@ -153,28 +164,117 @@ export function usePortalSession() {
     return base;
   }, [productGroups, showFeatured, featuredProductsData.length]);
 
-  const loadMasterBrands = useCallback(async (force = false) => {
-    if (!force && masterBrandsLoadedRef.current) return;
-    masterBrandsLoadedRef.current = true;
-    setMasterBrandsLoading(true);
-    setMasterBrandsError('');
+  const loadCatalogIndex = useCallback(async (force = false) => {
+    if (!force && catalogIndexLoadedRef.current) return;
+    catalogIndexLoadedRef.current = true;
+    setCatalogIndexLoading(true);
+    setCatalogIndexError('');
     try {
-      const { data } = await httpsCallable(functions, 'listMasterBrands')();
-      const brands = Array.isArray(data?.brands) ? data.brands : [];
-      setMasterBrands(brands);
-      writeMasterBrandsCache(brands);
+      const snap = await getDoc(doc(db, `/artifacts/${appId}/public/meta/catalogIndex/current`));
+      const { updatedAt, ...data } = snap.exists() ? snap.data() : {};
+      const decoded = decodeCatalogIndex(data);
+      if (!decoded) {
+        catalogIndexLoadedRef.current = false;
+        setCatalogIndexError('Пошук по параметрах ще готується. Спробуйте пізніше.');
+        return;
+      }
+      setCatalogIndex(decoded);
+      writeCatalogIndexCache(data);
     } catch (e) {
-      masterBrandsLoadedRef.current = false;
-      logger.error('Не вдалося завантажити бренди майстер-даних', e);
-      setMasterBrandsError('Не вдалося завантажити список. Спробуйте ще раз.');
+      catalogIndexLoadedRef.current = false;
+      logger.error('Не вдалося завантажити індекс пошуку', e);
+      setCatalogIndexError('Не вдалося завантажити дані для пошуку. Спробуйте ще раз.');
     } finally {
-      setMasterBrandsLoading(false);
+      setCatalogIndexLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (smartPanelMode === 'stock' && user) loadMasterBrands(false);
-  }, [smartPanelMode, user, loadMasterBrands]);
+    if (smartPanelMode === 'stock' && user) loadCatalogIndex(false);
+  }, [smartPanelMode, user, loadCatalogIndex]);
+
+  const fetchStockProducts = useCallback(async (ids) => {
+    const cache = stockProductCacheRef.current;
+    const missing = ids.filter((id) => !cache.has(id));
+    const col = collection(db, `/artifacts/${appId}/public/data/products`);
+    const chunks = [];
+    for (let i = 0; i < missing.length; i += 30) chunks.push(missing.slice(i, i + 30));
+    const snaps = await Promise.all(chunks.map((chunk) => getDocs(query(col, where(documentId(), 'in', chunk)))));
+    snaps.forEach((snap) => snap.docs.forEach((d) => cache.set(d.id, { docId: d.id, ...d.data() })));
+    missing.forEach((id) => { if (!cache.has(id)) cache.set(id, null); });
+    return ids.map((id) => cache.get(id)).filter(Boolean);
+  }, []);
+
+  const stopStockSearch = useCallback(() => {
+    stockRequestRef.current += 1;
+    stockActiveRef.current = false;
+    setStockSearchActive(false);
+    setStockHasMore(false);
+  }, []);
+
+  /** Перша сторінка результатів розширеного пошуку; ids уже відфільтровані в браузері. */
+  const showStockResults = useCallback(async (ids) => {
+    const request = ++stockRequestRef.current;
+    const list = Array.isArray(ids) ? ids : [];
+    stockActiveRef.current = true;
+    setStockSearchActive(true);
+    setSelectedBrand(null);
+    setSelectedGroup(null);
+    setIsArticleSearchActive(false);
+    setLastDocSnap(null);
+    setHasMore(false);
+    stockIdsRef.current = list;
+    stockOffsetRef.current = Math.min(STOCK_PAGE_SIZE, list.length);
+    setStockHasMore(list.length > STOCK_PAGE_SIZE);
+    if (!list.length) {
+      setProducts([]);
+      setIsFetchingProducts(false);
+      return;
+    }
+    setIsFetchingProducts(true);
+    try {
+      const items = await fetchStockProducts(list.slice(0, STOCK_PAGE_SIZE));
+      if (request === stockRequestRef.current) setProducts(items);
+    } catch (e) {
+      logger.error('Помилка завантаження результатів пошуку', e);
+      if (request === stockRequestRef.current) setProducts([]);
+    } finally {
+      if (request === stockRequestRef.current) setIsFetchingProducts(false);
+    }
+  }, [fetchStockProducts]);
+
+  const clearStockResults = useCallback(() => {
+    if (!stockActiveRef.current) return;
+    stopStockSearch();
+    setProducts([]);
+    setIsFetchingProducts(false);
+  }, [stopStockSearch]);
+
+  const loadMoreStock = useCallback(async () => {
+    if (isLoadingMore || !stockHasMore) return;
+    const request = stockRequestRef.current;
+    const from = stockOffsetRef.current;
+    const next = stockIdsRef.current.slice(from, from + STOCK_PAGE_SIZE);
+    if (!next.length) {
+      setStockHasMore(false);
+      return;
+    }
+    setIsLoadingMore(true);
+    try {
+      const items = await fetchStockProducts(next);
+      if (request !== stockRequestRef.current) return;
+      setProducts((cur) => {
+        const seen = new Set(cur.map((item) => item.docId));
+        return [...cur, ...items.filter((item) => !seen.has(item.docId))];
+      });
+      stockOffsetRef.current = from + next.length;
+      setStockHasMore(stockOffsetRef.current < stockIdsRef.current.length);
+    } catch (e) {
+      logger.error('Помилка довантаження результатів пошуку', e);
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [fetchStockProducts, isLoadingMore, stockHasMore]);
 
   const loadProductsByBrand = useCallback(async (brandName, loadMore = false) => {
     if (!brandName) {
@@ -298,6 +398,28 @@ export function usePortalSession() {
     setLastOrderDoc(ordersSnap.docs[ordersSnap.docs.length - 1] || null);
     setHasMoreOrders(ordersSnap.docs.length === ORDERS_PAGE);
     return ordersData;
+  }, [user]);
+
+  /** Замовлення клієнта за період (мс, включно). Результат кешується в пам'яті сесії за ключем періоду. */
+  const fetchOrdersInRange = useCallback(async (fromMs, toMs) => {
+    if (!user) return { orders: [], truncated: false };
+    const key = `${fromMs}:${toMs}`;
+    const cached = orderRangeCacheRef.current.get(key);
+    if (cached) return cached;
+    const snap = await getDocs(query(
+      collection(db, `/artifacts/${appId}/public/data/orders`),
+      where('clientId', '==', user.uid),
+      where('createdAt', '>=', Timestamp.fromMillis(fromMs)),
+      where('createdAt', '<=', Timestamp.fromMillis(toMs)),
+      orderBy('createdAt', 'desc'),
+      limit(ORDERS_RANGE_LIMIT)
+    ));
+    const result = {
+      orders: snap.docs.map((d) => ({ id: d.id, ...d.data() })),
+      truncated: snap.docs.length === ORDERS_RANGE_LIMIT,
+    };
+    orderRangeCacheRef.current.set(key, result);
+    return result;
   }, [user]);
 
   const loadMoreOrders = useCallback(async () => {
@@ -483,6 +605,10 @@ export function usePortalSession() {
     if (selectedBrand || selectedGroup || selectedCategory) setIsArticleSearchActive(false);
   }, [selectedBrand, selectedGroup, selectedCategory]);
 
+  useEffect(() => {
+    if (selectedBrand || selectedGroup || isArticleSearchActive) stopStockSearch();
+  }, [selectedBrand, selectedGroup, isArticleSearchActive, stopStockSearch]);
+
   useEffect(() => { setIsArticleSearchActive(false); }, [showOnlyInStock, showOnlyPartners]);
 
   useEffect(() => {
@@ -497,6 +623,7 @@ export function usePortalSession() {
   }, [isArticleSearchActive]);
 
   const resetCatalogSelection = useCallback(() => {
+    stopStockSearch();
     setSelectedBrand(null);
     setSelectedGroup(null);
     setExpandedGroup(null);
@@ -505,7 +632,7 @@ export function usePortalSession() {
     setLastDocSnap(null);
     setHasMore(false);
     setIsArticleSearchActive(false);
-  }, []);
+  }, [stopStockSearch]);
 
   const openGroup = useCallback((group) => {
     const groupType = group.groupType || (group.filterType === 'category' ? 'category' : 'preset');
@@ -555,6 +682,7 @@ export function usePortalSession() {
   const searchArticle = useCallback(async (explicitArticle) => {
     const article = String(explicitArticle ?? articleSearch).trim();
     if (!article) return { ok: false };
+    stopStockSearch();
     setIsSearchingArticle(true);
     try {
       const { data } = await httpsCallable(functions, 'searchCatalog')({ q: article, offset: 0 });
@@ -583,7 +711,7 @@ export function usePortalSession() {
     } finally {
       setIsSearchingArticle(false);
     }
-  }, [articleSearch]);
+  }, [articleSearch, stopStockSearch]);
 
   const loadMorePhrase = useCallback(async () => {
     const article = articleSearch.trim();
@@ -814,6 +942,7 @@ export function usePortalSession() {
     orders,
     hasMoreOrders,
     isLoadingMoreOrders,
+    fetchOrdersInRange,
     loadMoreOrders,
     featuredProductsData,
     showFeatured,
@@ -826,10 +955,16 @@ export function usePortalSession() {
     loadMorePhrase,
     sidebarProductGroups,
     allBrands,
-    masterBrands,
-    masterBrandsLoading,
-    masterBrandsError,
-    reloadMasterBrands: () => loadMasterBrands(true),
+    catalogIndex,
+    catalogIndexLoading,
+    catalogIndexError,
+    reloadCatalogIndex: () => loadCatalogIndex(true),
+    ensureCatalogIndex: () => loadCatalogIndex(false),
+    stockSearchActive,
+    stockHasMore,
+    showStockResults,
+    clearStockResults,
+    loadMoreStock,
     categories,
     smartPanelMode,
     setSmartPanelMode,

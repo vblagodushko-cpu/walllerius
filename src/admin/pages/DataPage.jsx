@@ -573,6 +573,29 @@ function BrandTools({ setStatus }) {
           Порада: якщо помітили дублікати, спершу оновіть синоніми брендів у даних, потім натисніть «Очистити кеш» і «Перебудувати кеш» — наступні імпорти підтягнуть канонічні назви.
         </p>
       </Section>
+
+      <Section title="Пошук по параметрах (запасний портал)">
+        <div className="flex flex-wrap gap-2 mb-3">
+          <button
+            className={moderateReads}
+            onClick={async () => {
+              try {
+                const call = httpsCallable(functions, "rebuildCatalogIndex");
+                const { data } = await call();
+                setStatus?.({ type: "success", message: `Індекс оновлено: ${data?.rows ?? 0} позицій, ${data?.brands ?? 0} брендів` });
+              } catch (e) {
+                setStatus?.({ type: "error", message: e?.message || "Помилка оновлення індексу" });
+              }
+            }}
+            title="Перечитує майстер-картки і товари з ними (близько 2 тис. reads). Автоматично щодня о 08:30, 10:30 … 18:30."
+          >
+            Оновити індекс пошуку
+          </button>
+        </div>
+        <p className="text-xs text-slate-500">
+          Натисніть після масової правки майстер-карток, щоб нові допуски, в’язкість і фасовка одразу з’явились у вкладці СКЛАД.
+        </p>
+      </Section>
     </>
   );
 }

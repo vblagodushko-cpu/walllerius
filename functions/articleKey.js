@@ -144,28 +144,4 @@ function matchMasterPhrase(cards, query, options = {}) {
   return { hits: hits.slice(offset, offset + limit), total: hits.length };
 }
 
-function brandGroupKey(value) {
-  return String(value ?? "").replace(/[\s\u00A0]+/g, " ").trim().toLowerCase();
-}
-
-/** Унікальні бренди майстер-карток з кількістю карток. Назва береться в найчастішому написанні. */
-function groupMasterBrands(cards) {
-  const groups = new Map();
-  (Array.isArray(cards) ? cards : []).forEach((card) => {
-    const key = brandGroupKey(card?.brand);
-    if (!key) return;
-    const name = String(card.brand).replace(/[\s\u00A0]+/g, " ").trim();
-    const group = groups.get(key) || { cards: 0, spellings: new Map() };
-    group.cards += 1;
-    group.spellings.set(name, (group.spellings.get(name) || 0) + 1);
-    groups.set(key, group);
-  });
-  return [...groups.values()]
-    .map((group) => ({
-      name: [...group.spellings.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0],
-      cards: group.cards,
-    }))
-    .sort((a, b) => a.name.localeCompare(b.name, "uk"));
-}
-
-module.exports = { compactArticle, articleSearchKeys, suggestMasterCards, matchMasterPhrase, groupMasterBrands };
+module.exports = { compactArticle, articleSearchKeys, suggestMasterCards, matchMasterPhrase };

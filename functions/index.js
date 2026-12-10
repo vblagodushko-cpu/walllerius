@@ -2063,7 +2063,10 @@ exports.test = onCall({ region: REGION, cors: true }, async () => {
 exports.searchProductsByArticle = require("./search").searchProductsByArticle;
 exports.suggestMasterProducts = require("./search").suggestMasterProducts;
 exports.searchCatalog = require("./search").searchCatalog;
-exports.listMasterBrands = require("./search").listMasterBrands;
+
+// catalog index (розширений пошук запасного порталу)
+exports.rebuildCatalogIndex = require("./catalogIndex").rebuildCatalogIndex;
+exports.catalogIndexScheduler = require("./catalogIndex").catalogIndexScheduler;
 
 // maintenance
 exports.deleteAllProducts  = require("./maintenance").deleteAllProducts;

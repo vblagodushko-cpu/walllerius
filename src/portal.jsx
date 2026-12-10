@@ -12,6 +12,7 @@ import ProductCatalog from './components/ProductCatalog.jsx';
 import PortalNewsNotice, { PortalListFilter, PriceNewsMark } from './components/PortalNewsNotice.jsx';
 import CatalogFilters from './components/CatalogFilters.jsx';
 import MasterSearchBox from './portal-next/MasterSearchBox.jsx';
+import PortalNextApp from './portal-next/PortalNextApp.jsx';
 import { productMatchesCatalogFilters } from './utils/catalogFilters.js';
 import { productMatchesListQuery } from './utils/articleMatch.js';
 import FeaturedProductCards from './components/FeaturedProductCards.jsx';
@@ -1879,9 +1880,15 @@ function PortalApp() {
   );
 }
 
+/** Новий портал для всіх екранів. ?classic=1 відкриває попередній мобільний портал (запасний варіант). */
+function PortalEntry() {
+  const classic = new URLSearchParams(window.location.search).get('classic') === '1';
+  return classic ? <PortalApp /> : <PortalNextApp />;
+}
+
 (function mount() {
   let el = document.getElementById('root');
   if (!el) { el = document.createElement('div'); el.id = 'root'; document.body.appendChild(el); }
   const root = createRoot(el);
-  root.render(<PortalApp />);
+  root.render(<PortalEntry />);
 })();
