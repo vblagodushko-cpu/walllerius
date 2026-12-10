@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   collection, deleteDoc, doc, documentId, getDocs, limit, orderBy, query, startAfter, where,
 } from "firebase/firestore";
@@ -12,6 +12,26 @@ const PAGE = 50;
 
 function brandKey(value) {
   return String(value ?? "").replace(/[\s\u00A0]+/g, " ").trim().toLowerCase();
+}
+
+function GrowingText({ value, disabled, onChange, className, rows = 2 }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  return (
+    <textarea
+      ref={ref}
+      rows={rows}
+      className={className}
+      value={value}
+      disabled={disabled}
+      onChange={onChange}
+    />
+  );
 }
 
 function splitList(value) {
@@ -239,8 +259,8 @@ export default function MasterDataTable({ setStatus }) {
     load(debouncedSearch, cursorStack[prev]);
   };
 
-  const cell = "w-full min-w-[8rem] rounded border border-slate-200 px-2 py-1 text-xs";
-  const nameCell = "w-full min-w-[12rem] max-w-[22rem] rounded border border-slate-200 px-2 py-1 text-xs resize-y whitespace-pre-wrap leading-snug";
+  const nameCell = "w-full min-w-[12rem] max-w-[22rem] rounded border border-slate-200 px-2 py-1 text-xs resize-none overflow-hidden whitespace-pre-wrap leading-snug";
+  const toleranceCell = "block w-[20rem] max-w-[20rem] rounded border border-slate-200 px-2 py-1 text-xs resize-none overflow-hidden whitespace-pre-wrap break-words leading-snug";
 
   return (
     <div>
@@ -268,8 +288,8 @@ export default function MasterDataTable({ setStatus }) {
               <th className="px-2 py-2 font-semibold min-w-[12rem]">Назва</th>
               <th className="px-2 py-2 font-semibold max-w-[8rem]">Категорії</th>
               <th className="px-2 py-2 font-semibold w-14 text-center">Фас.</th>
-              <th className="px-2 py-2 font-semibold min-w-[10rem]">Допуски</th>
-              <th className="px-2 py-2 font-semibold min-w-[8rem]">В&apos;язкість</th>
+              <th className="px-2 py-2 font-semibold w-[20rem]">Допуски</th>
+              <th className="px-2 py-2 font-semibold w-24">В&apos;язкість</th>
               <th className="px-2 py-2 font-semibold" />
             </tr>
           </thead>
@@ -282,8 +302,7 @@ export default function MasterDataTable({ setStatus }) {
                   <td className="px-2 py-2 whitespace-nowrap text-slate-700">{row.brand}</td>
                   <td className="px-2 py-2 whitespace-nowrap font-mono text-slate-700">{row.id}</td>
                   <td className="px-2 py-2 min-w-[12rem] max-w-[22rem]">
-                    <textarea
-                      rows={2}
+                    <GrowingText
                       className={nameCell}
                       value={draft.correctName}
                       disabled={locked}
@@ -301,11 +320,21 @@ export default function MasterDataTable({ setStatus }) {
                       onChange={(event) => patchDraft(row.masterDocId, "pack", event.target.value)}
                     />
                   </td>
-                  <td className="px-2 py-2">
-                    <input className={`${cell} min-w-[12rem]`} value={draft.toleranceTags} disabled={locked} onChange={(event) => patchDraft(row.masterDocId, "toleranceTags", event.target.value)} />
+                  <td className="px-2 py-2 w-[20rem] max-w-[20rem]">
+                    <GrowingText
+                      className={toleranceCell}
+                      value={draft.toleranceTags}
+                      disabled={locked}
+                      onChange={(event) => patchDraft(row.masterDocId, "toleranceTags", event.target.value)}
+                    />
                   </td>
-                  <td className="px-2 py-2">
-                    <input className={cell} value={draft.viscosityTags} disabled={locked} onChange={(event) => patchDraft(row.masterDocId, "viscosityTags", event.target.value)} />
+                  <td className="px-2 py-2 w-24">
+                    <input
+                      className="w-24 rounded border border-slate-200 px-1 py-1 text-xs"
+                      value={draft.viscosityTags}
+                      disabled={locked}
+                      onChange={(event) => patchDraft(row.masterDocId, "viscosityTags", event.target.value)}
+                    />
                   </td>
                   <td className="px-2 py-2 whitespace-nowrap">
                     <div className="flex gap-1">
