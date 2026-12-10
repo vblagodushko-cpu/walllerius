@@ -135,7 +135,7 @@ export const TOLERANCE_SYSTEMS = {
   },
   ASTM: {
     label: "ASTM",
-    options: ["D3306", "D4985"],
+    options: ["D3306", "D4985", "D2570"],
   },
   BS: {
     label: "British Standard",
@@ -151,7 +151,7 @@ export const TOLERANCE_SYSTEMS = {
   },
   ISO: {
     label: "ISO",
-    options: ["4925", "22241", "7308", "46", "32"],
+    options: ["4925", "22241", "7308", "46", "32", "12925-1", "6743-4"],
   },
   SAE: {
     label: "SAE",
@@ -183,8 +183,10 @@ export function toleranceFilterChoices(system, category) {
   if (kind) {
     source = catalog.filter((choice) => {
       if (choice.kind === kind) return true;
-      // ГПК часто в категорії «Трансмісійна олива»
+      // ГПК в прайсі лежить у «Трансмісійна олива»
       if (kind === "gear" && choice.kind === "hydraulic" && choice.group === "Руль") return true;
+      // ISO VG у індустріальних оливах, без гальмівного ISO 4925
+      if (kind === "industrial" && choice.kind === "hydraulic" && choice.group === "Гідравліка") return true;
       return false;
     });
   }
@@ -231,9 +233,9 @@ export function expandToleranceFilterTag(tag) {
 
 export const TOLERANCE_FILTER_PROFILES = {
   "Оливи моторні": ["VW", "MB", "BMW", "PORSCHE", "FORD", "GM", "RENAULT", "MAN", "VOLVO", "CHRYSLER", "PSA", "ACEA", "API", "ILSAC", "JASO"],
-  "Оливи трансмісійні": ["VW", "MB", "BMW", "FORD", "GM", "ZF", "MAN", "API", "SAE", "TOYOTA", "HYUNDAI", "NISSAN", "HONDA", "AISIN", "ALLISON", "VOITH", "CHRYSLER", "PSA", "RENAULT"],
+  "Оливи трансмісійні": ["VW", "MB", "BMW", "FORD", "GM", "ZF", "MAN", "API", "SAE", "JASO", "TOYOTA", "HYUNDAI", "NISSAN", "HONDA", "AISIN", "ALLISON", "VOITH", "CHRYSLER", "PSA", "RENAULT"],
   "Гальмівні та гідравлічні рідини": ["VW", "MB", "DOT", "ISO", "SAE"],
-  "Охолоджуючі рідини": ["VW", "MB", "FORD", "ASTM", "BS"],
+  "Охолоджуючі рідини": ["VW", "MB", "FORD", "MAN", "ASTM", "BS"],
   "Пластичні мастила": ["NLGI"],
   "Індустріальні оливи": ["ISO"],
   "AdBlue": ["ISO"],
