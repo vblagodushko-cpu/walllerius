@@ -73,6 +73,15 @@ export default function ProfilePanel({ client, user, onChangePassword, changing,
       <div className="mt-4 space-y-4 md:mt-0 md:space-y-5">
         <ClientPriceDownload fancy />
 
+        <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm md:hidden">
+          <h3 className="text-lg font-semibold text-stone-900">Посилання</h3>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a href="https://olimp-auto.biz/" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-700">Сайт запчастин</a>
+            <a href="https://www.fuchs.com/ua/uk/pidbir-olivi/" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-700">Підбір оливи</a>
+            <a href="/portal.html?classic=1" className="rounded-xl border border-stone-200 px-3 py-2 text-sm text-stone-700">Класичний портал</a>
+          </div>
+        </section>
+
         <form onSubmit={submit} className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm md:p-6">
           <h3 className="text-lg font-semibold text-stone-900">Змінити пароль</h3>
           <p className="mt-1 text-sm text-stone-500">Щонайменше 6 символів.</p>

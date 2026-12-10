@@ -6,7 +6,6 @@ import { productMatchesCatalogFilters } from '../utils/catalogFilters.js';
 import { productMatchesListQuery } from '../utils/articleMatch.js';
 import { EMPTY_STOCK_SEARCH, searchStockIndex, stockSearchChips, stockSearchCount } from '../utils/catalogSearch.js';
 import FeaturedProductCards from '../components/FeaturedProductCards.jsx';
-import OrderHistory from '../OrderHistory.jsx';
 import OrdersView from './OrdersView.jsx';
 import SettlementsPage from '../SettlementsPage.jsx';
 import useDebouncedValue from '../admin/hooks/useDebouncedValue.js';
@@ -273,7 +272,7 @@ export default function PortalNextApp() {
             showReset={Boolean(session.articleSearch || session.isArticleSearchActive)}
             onReset={() => { session.clearArticleSearch(); setNotice(null); }}
           />
-          <div className="relative">
+          <div className="relative hidden md:block">
             <button type="button" className="rounded-xl bg-stone-100 px-3 py-2 text-sm hover:bg-stone-200" onClick={() => setMenuOpen((v) => !v)}>
               {session.client?.name || 'Профіль'}
             </button>
@@ -310,7 +309,7 @@ export default function PortalNextApp() {
               href="https://olimp-auto.biz/"
               target="_blank"
               rel="noopener noreferrer"
-              className="whitespace-nowrap rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+              className="hidden whitespace-nowrap rounded-lg md:inline-block border border-indigo-200 bg-white px-2.5 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
             >
               Сайт запчастин
             </a>
@@ -318,7 +317,7 @@ export default function PortalNextApp() {
               href="https://www.fuchs.com/ua/uk/pidbir-olivi/"
               target="_blank"
               rel="noopener noreferrer"
-              className="whitespace-nowrap rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
+              className="hidden whitespace-nowrap rounded-lg md:inline-block border border-indigo-200 bg-white px-2.5 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
             >
               Підбір оливи
             </a>
@@ -550,20 +549,7 @@ export default function PortalNextApp() {
         ) : null}
 
         {view === 'orders' ? (
-          isDesktop ? (
-            <OrdersView session={session} onRepeat={onRepeat} focusOrderId={focusOrderId} />
-          ) : (
-            <OrderHistory
-              orders={session.orders}
-              onFetchMore={session.loadMoreOrders}
-              hasMore={session.hasMoreOrders}
-              isFetchingMore={session.isLoadingMoreOrders}
-              selectedCurrency={session.selectedCurrency}
-              uahRate={session.uahRate}
-              onRepeat={onRepeat}
-              focusOrderId={focusOrderId}
-            />
-          )
+          <OrdersView session={session} onRepeat={onRepeat} focusOrderId={focusOrderId} />
         ) : null}
 
         {view === 'settlements' ? (

@@ -13,7 +13,6 @@ import PortalNewsNotice, { PortalListFilter, PriceNewsMark } from './components/
 import CatalogFilters from './components/CatalogFilters.jsx';
 import MasterSearchBox from './portal-next/MasterSearchBox.jsx';
 import PortalNextApp from './portal-next/PortalNextApp.jsx';
-import useIsDesktop from './portal-next/useIsDesktop.js';
 import { productMatchesCatalogFilters } from './utils/catalogFilters.js';
 import { productMatchesListQuery } from './utils/articleMatch.js';
 import FeaturedProductCards from './components/FeaturedProductCards.jsx';
@@ -1881,10 +1880,10 @@ function PortalApp() {
   );
 }
 
-/** Десктоп — новий портал. Мобільний (вужче за md) лишається класичним PortalApp. */
+/** Новий портал для всіх екранів. ?classic=1 відкриває попередній мобільний портал (запасний варіант). */
 function PortalEntry() {
-  const isDesktop = useIsDesktop();
-  return isDesktop ? <PortalNextApp /> : <PortalApp />;
+  const classic = new URLSearchParams(window.location.search).get('classic') === '1';
+  return classic ? <PortalApp /> : <PortalNextApp />;
 }
 
 (function mount() {

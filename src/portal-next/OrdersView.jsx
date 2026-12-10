@@ -25,6 +25,7 @@ export default function OrdersView({ session, onRepeat, focusOrderId }) {
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState('');
   const [applied, setApplied] = useState(null);
+  const [panelOpen, setPanelOpen] = useState(false);
 
   const tokens = useMemo(() => queryTokens(applied?.text), [applied]);
   const found = applied?.result?.orders || [];
@@ -49,6 +50,7 @@ export default function OrdersView({ session, onRepeat, focusOrderId }) {
       const result = await fetchOrdersInRange(range.fromMs, range.toMs);
       setStatuses(new Set());
       setApplied({ text: text.trim(), from, to, result });
+      setPanelOpen(false);
     } catch {
       setError('Не вдалося завантажити замовлення. Спробуйте ще раз.');
     } finally {
@@ -95,13 +97,22 @@ export default function OrdersView({ session, onRepeat, focusOrderId }) {
 
   return (
     <div className="md:grid md:grid-cols-[clamp(15rem,19vw,19rem)_minmax(0,1fr)] md:gap-4">
-      <aside className="min-w-0 md:sticky md:top-32 md:self-start">
-        <form onSubmit={submit} className="max-h-[calc(100vh-9rem)] space-y-4 overflow-auto rounded-2xl border border-stone-200 bg-white p-3">
+      <aside className="mb-3 min-w-0 md:sticky md:top-32 md:mb-0 md:self-start">
+        <button
+          type="button"
+          aria-expanded={panelOpen}
+          onClick={() => setPanelOpen((v) => !v)}
+          className="flex w-full items-center justify-between rounded-2xl border border-stone-200 bg-white px-4 py-3 text-left text-sm font-semibold text-stone-900 md:hidden"
+        >
+          <span>Пошук по замовленнях{applied ? ' · активний' : ''}</span>
+          <span className="text-[10px] text-stone-400" aria-hidden="true">{panelOpen ? '▲' : '▼'}</span>
+        </button>
+        <form onSubmit={submit} className={`${panelOpen ? 'mt-2' : 'hidden'} max-h-[calc(100vh-9rem)] space-y-4 overflow-auto rounded-2xl border border-stone-200 bg-white p-3 md:mt-0 md:block`}>
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-semibold text-stone-900">Пошук по замовленнях</h2>
+            <h2 className="hidden text-sm font-semibold text-stone-900 md:block">Пошук по замовленнях</h2>
             <button
               type="button"
-              className="text-sm text-stone-500 hover:text-stone-800 disabled:opacity-40"
+              className="ml-auto text-sm text-stone-500 hover:text-stone-800 disabled:opacity-40"
               disabled={!applied && !from && !to && !text}
               onClick={reset}
             >
