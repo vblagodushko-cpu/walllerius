@@ -283,7 +283,6 @@ export default function PortalNextApp() {
                   Профіль і пароль
                   <PriceNewsMark />
                 </button>
-                <a href="/portal.html" className="block rounded-xl px-3 py-2 hover:bg-stone-50">Класичний портал</a>
                 <button type="button" className="block w-full rounded-xl px-3 py-2 text-left text-red-700 hover:bg-red-50" onClick={session.logout}>Вийти</button>
               </div>
             ) : null}
