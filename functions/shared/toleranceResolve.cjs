@@ -226,9 +226,9 @@ const CHOICES = {
     { id: "GL-5", label: "GL-5", kind: "gear", group: "Мости", codes: ["GL-5"] },
   ],
   ACEA: [
-    { id: "A1/B1", label: "A1/B1", kind: "engine", codes: ["A1/B1"] },
-    { id: "A3/B3", label: "A3/B3", kind: "engine", codes: ["A3/B3", "A3"] },
-    { id: "A3/B4", label: "A3/B4", kind: "engine", codes: ["A3/B4"] },
+    { id: "A1/B1", label: "A1/B1", kind: "engine", codes: ["A1/B1", "A1", "B1"] },
+    { id: "A3/B3", label: "A3/B3", kind: "engine", codes: ["A3/B3"] },
+    { id: "A3/B4", label: "A3/B4", kind: "engine", codes: ["A3/B4", "A3"] },
     { id: "A5/B5", label: "A5/B5", kind: "engine", codes: ["A5/B5", "A5", "B5"] },
     { id: "A7/B7", label: "A7/B7", kind: "engine", codes: ["A7/B7"] },
     { id: "B4", label: "B4", kind: "engine", codes: ["B4"] },
@@ -247,7 +247,7 @@ const CHOICES = {
   ILSAC: [
     { id: "GF-4", label: "GF-4", kind: "engine", codes: ["GF-4"] },
     { id: "GF-5", label: "GF-5", kind: "engine", codes: ["GF-5"] },
-    { id: "GF-6", label: "GF-6", kind: "engine", codes: ["GF-6", "GF-6A", "GF-6B"] },
+    { id: "GF-6", label: "GF-6", kind: "engine", codes: ["GF-6"] },
     { id: "GF-6A", label: "GF-6A", kind: "engine", codes: ["GF-6A"] },
     { id: "GF-6B", label: "GF-6B", kind: "engine", codes: ["GF-6B"] },
   ],
@@ -297,7 +297,7 @@ const CHOICES = {
   ],
   PSA: [
     { id: "B71-2312", label: "B71 2312", kind: "engine", codes: ["B71-2312"] },
-    { id: "B71-2340", label: "B71 2340", kind: "engine", codes: ["B71-2340"] },
+    { id: "B71-2340", label: "B71 2340", kind: "gear", group: "АКПП", codes: ["B71-2340"] },
     { id: "S71-2710", label: "S71 2710", kind: "gear", group: "Руль", codes: ["S71-2710"] },
     { id: "9734-S2", label: "9734 S2", kind: "gear", group: "DSG", codes: ["9734-S2"] },
   ],
@@ -347,6 +347,7 @@ const CHOICES = {
   ASTM: [
     { id: "D3306", label: "D3306", kind: "coolant", group: "Антифриз", codes: ["D3306"] },
     { id: "D4985", label: "D4985", kind: "coolant", group: "Антифриз", codes: ["D4985"] },
+    { id: "D2570", label: "D2570", kind: "coolant", group: "Антифриз", codes: ["D2570"] },
   ],
   BS: [
     { id: "6580", label: "6580", kind: "coolant", group: "Антифриз", codes: ["6580"] },
@@ -369,6 +370,8 @@ const CHOICES = {
     { id: "7308", label: "7308", kind: "hydraulic", group: "Гідравліка", codes: ["7308"] },
     { id: "32", label: "32", kind: "hydraulic", group: "Гідравліка", codes: ["32"] },
     { id: "46", label: "46", kind: "hydraulic", group: "Гідравліка", codes: ["46"] },
+    { id: "12925-1", label: "12925-1", kind: "industrial", group: "Інше", codes: ["12925-1"] },
+    { id: "6743-4", label: "6743-4", kind: "industrial", group: "Інше", codes: ["6743-4"] },
     { id: "22241", label: "22241", kind: "other", group: "Інше", title: "AdBlue", codes: ["22241"] },
   ],
   SAE: [
@@ -394,7 +397,7 @@ const CATEGORY_KIND = {
   "Гальмівні та гідравлічні рідини": "hydraulic",
   "Охолоджуючі рідини": "coolant",
   "Пластичні мастила": "grease",
-  "Індустріальні оливи": "hydraulic",
+  "Індустріальні оливи": "industrial",
   "AdBlue": "other",
 };
 
@@ -427,7 +430,10 @@ function profileCategory(category) {
 const PREFIXES = ["MBAPPROVAL", "MERCEDESBENZ", "MERCEDES", "PORSCHE", "FORD", "TEML", "BMW", "WSS", "MB", "ZF", "DEXRON", "ATF"];
 
 function compactSpec(value) {
-  return String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return String(value || "")
+    .toUpperCase()
+    .replace(/\+/g, "PLUS")
+    .replace(/[^A-Z0-9]/g, "");
 }
 
 function tagsOf(choice, system) {

@@ -83,6 +83,16 @@ test("розширені коди імпорту зводяться до кно�
     ["ACEA:A5", "ACEA:B5"].sort()
   );
   assert.ok(choicesFor("ACEA").find((choice) => choice.id === "A5/B5").codes.includes("A5"));
+  assert.ok(choicesFor("ACEA").find((choice) => choice.id === "A3/B4").codes.includes("A3"));
+  assert.equal(choicesFor("ACEA").find((choice) => choice.id === "A3/B3").codes.includes("A3"), false);
+  assert.deepEqual(normalizeToleranceTags(["VW:G12+"]), ["VW:G12+"]);
+  assert.deepEqual(normalizeToleranceTags(["VW:G12++"]), ["VW:G12++"]);
+  assert.deepEqual(normalizeToleranceTags(["BMW:DCTF-1+"]), ["BMW:DCTF-1+"]);
+  assert.deepEqual(normalizeToleranceTags(["CHRYSLER:ATF+4"]), ["CHRYSLER:ATF+4"]);
+  assert.deepEqual(toleranceTagsForQuery("G12+").filter((tag) => tag.startsWith("VW:G12")), ["VW:G12+"]);
+  assert.deepEqual(toleranceTagsForQuery("ATF+4"), ["CHRYSLER:ATF+4"]);
+  assert.deepEqual(toleranceTagsForQuery("GF-6A"), ["ILSAC:GF-6A"]);
+  assert.deepEqual(toleranceTagsForQuery("GF-6"), ["ILSAC:GF-6"]);
   assert.equal(categoryKind("Пластичне мастило"), "grease");
   assert.equal(categoryKind("Охолоджуюча рідина"), "coolant");
   assert.equal(profileCategory("adblue"), "AdBlue");

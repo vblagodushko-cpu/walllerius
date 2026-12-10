@@ -171,7 +171,7 @@ const TOLERANCE_SYSTEMS = {
   ASTM: {
     label: "ASTM",
     aliases: ["ASTM"],
-    options: ["D3306", "D4985"],
+    options: ["D3306", "D4985", "D2570"],
     codePattern: /^D\d{4}$/i,
   },
   BS: {
@@ -195,7 +195,7 @@ const TOLERANCE_SYSTEMS = {
   ISO: {
     label: "ISO",
     aliases: ["ISO"],
-    options: ["4925", "22241", "7308", "46", "32"],
+    options: ["4925", "22241", "7308", "46", "32", "12925-1", "6743-4"],
     codePattern: /^\d{2,5}(?:-\d)?$/i,
   },
   SAE: {
@@ -208,9 +208,9 @@ const TOLERANCE_SYSTEMS = {
 
 const TOLERANCE_FILTER_PROFILES = {
   "Оливи моторні": ["VW", "MB", "BMW", "PORSCHE", "FORD", "GM", "RENAULT", "MAN", "VOLVO", "CHRYSLER", "PSA", "ACEA", "API", "ILSAC", "JASO"],
-  "Оливи трансмісійні": ["VW", "MB", "BMW", "FORD", "GM", "ZF", "MAN", "API", "SAE", "TOYOTA", "HYUNDAI", "NISSAN", "HONDA", "AISIN", "ALLISON", "VOITH", "CHRYSLER", "PSA", "RENAULT"],
+  "Оливи трансмісійні": ["VW", "MB", "BMW", "FORD", "GM", "ZF", "MAN", "API", "SAE", "JASO", "TOYOTA", "HYUNDAI", "NISSAN", "HONDA", "AISIN", "ALLISON", "VOITH", "CHRYSLER", "PSA", "RENAULT"],
   "Гальмівні та гідравлічні рідини": ["VW", "MB", "DOT", "ISO", "SAE"],
-  "Охолоджуючі рідини": ["VW", "MB", "FORD", "ASTM", "BS"],
+  "Охолоджуючі рідини": ["VW", "MB", "FORD", "MAN", "ASTM", "BS"],
   "Пластичні мастила": ["NLGI"],
   "Індустріальні оливи": ["ISO"],
   "AdBlue": ["ISO"],
