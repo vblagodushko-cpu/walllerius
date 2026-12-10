@@ -60,11 +60,12 @@ export default function ParamFilterBar({
   };
 
   const chips = stockSearchChips(selection);
+  const hint = `Шукає по всьому складу серед товарів з майстер-карткою. Бренди вибираються у вкладці «СКЛАД» зліва. ${scopeLabel(visibility)}${index?.builtAt ? `. Дані ${builtAtLabel(index.builtAt)}` : ''}.`;
 
   return (
     <div ref={rootRef} className="mb-3 rounded-2xl border border-stone-200 bg-white px-3 py-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 text-sm font-semibold text-stone-900">Підбір по параметрах</span>
+        <span className="mr-1 text-sm font-semibold text-stone-900" title={hint}>Підбір по параметрах</span>
         {FACETS.map((facet) => {
           const count = facetSelected(selection, facet.id);
           const open = openId === facet.id;
@@ -93,7 +94,7 @@ export default function ParamFilterBar({
                 <div
                   role="dialog"
                   aria-label={facet.label}
-                  className={`absolute top-full z-30 mt-2 ${facet.width} ${facet.alignRight ? 'right-0' : 'left-0'} flex max-h-[60vh] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl`}
+                  className={`absolute top-full z-30 mt-2 max-w-[calc(100vw-2rem)] ${facet.width} ${facet.alignRight ? 'right-0' : 'left-0'} flex max-h-[60vh] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-xl`}
                 >
                   <div className="flex items-baseline justify-between gap-2 px-3 pt-3">
                     <p className="text-[11px] text-stone-400">{facet.hint}</p>
@@ -138,21 +139,19 @@ export default function ParamFilterBar({
             </div>
           );
         })}
-      </div>
-      {chips.length ? (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          {chips.map((chip) => (
-            <button
-              key={chip.key}
-              type="button"
-              onClick={() => onChange((current) => ({ ...current, ...chip.patch }))}
-              className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-sm text-indigo-800 hover:bg-indigo-100"
-            >
-              {chip.label}
-              <span aria-hidden="true">×</span>
-              <span className="sr-only">прибрати</span>
-            </button>
-          ))}
+        {chips.map((chip) => (
+          <button
+            key={chip.key}
+            type="button"
+            onClick={() => onChange((current) => ({ ...current, ...chip.patch }))}
+            className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-sm text-indigo-800 hover:bg-indigo-100"
+          >
+            {chip.label}
+            <span aria-hidden="true">×</span>
+            <span className="sr-only">прибрати</span>
+          </button>
+        ))}
+        {chips.length ? (
           <div className="ml-auto flex items-center gap-3">
             {!active && index ? (
               <button
@@ -174,13 +173,8 @@ export default function ParamFilterBar({
               Скинути
             </button>
           </div>
-        </div>
-      ) : (
-        <p className="mt-1 text-[11px] text-stone-400">
-          Шукає по всьому складу серед товарів з майстер-карткою · бренди у вкладці «СКЛАД» зліва · {scopeLabel(visibility)}
-          {index?.builtAt ? ` · дані ${builtAtLabel(index.builtAt)}` : ''}
-        </p>
-      )}
+        ) : null}
+      </div>
     </div>
   );
 }

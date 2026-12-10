@@ -212,7 +212,7 @@ export default function PortalNextApp() {
   return (
     <div className="min-h-screen bg-stone-100 pb-24 text-stone-900 md:pb-8">
       <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-3 px-4 py-3 lg:px-6">
           <MasterSearchBox
             value={session.articleSearch}
             onChange={session.setArticleSearch}
@@ -238,7 +238,7 @@ export default function PortalNextApp() {
             ) : null}
           </div>
         </div>
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-2 px-4 pb-3">
+        <div className="mx-auto flex max-w-[1760px] flex-wrap items-center gap-2 px-4 pb-3 lg:px-6">
           <BalanceChip code="UAH" amount={session.balances.UAH} known={session.hasBalances} onOpen={() => openLedger('UAH')} />
           <BalanceChip code="EUR" amount={session.balances.EUR} known={session.hasBalances} onOpen={() => openLedger('EUR')} />
           {session.uahRate ? <span className="text-xs text-stone-500">Курс {Number(session.uahRate).toFixed(2)}</span> : null}
@@ -293,7 +293,7 @@ export default function PortalNextApp() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-4">
+      <main className="mx-auto max-w-[1760px] px-4 py-4 lg:px-6">
         {notice ? (
           <div className={`mb-4 flex items-start justify-between gap-3 rounded-2xl px-4 py-3 text-sm ${notice.tone === 'ok' ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-800'}`}>
             <span>{notice.text}</span>
@@ -333,8 +333,8 @@ export default function PortalNextApp() {
                 />
               )}
             </div>
-            <div className="md:grid md:grid-cols-12 md:gap-4">
-              <aside className={`fixed inset-y-0 left-0 z-40 flex w-[min(90vw,20rem)] bg-stone-100 p-3 shadow-xl transition-transform md:static md:z-auto md:col-span-3 md:flex md:max-h-[calc(100vh-8rem)] md:w-auto md:translate-x-0 md:bg-transparent md:p-0 md:shadow-none ${catalogOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
+            <div className="md:grid md:grid-cols-[clamp(15rem,19vw,19rem)_minmax(0,1fr)] md:gap-4">
+              <aside className={`fixed inset-y-0 left-0 z-40 flex w-[min(90vw,20rem)] bg-stone-100 p-3 shadow-xl transition-transform md:static md:z-auto md:flex md:max-h-[calc(100vh-8rem)] md:w-auto md:translate-x-0 md:bg-transparent md:p-0 md:shadow-none ${catalogOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
                 <CatalogSidebar
                   mode={session.smartPanelMode}
                   onMode={session.setSmartPanelMode}
@@ -369,7 +369,7 @@ export default function PortalNextApp() {
                 />
               </aside>
               {catalogOpen ? <button type="button" className="fixed inset-0 z-30 bg-stone-900/40 md:hidden" aria-label="Закрити каталог" onClick={() => setCatalogOpen(false)} /> : null}
-              <section className="md:col-span-9">
+              <section className="min-w-0">
                 {isDesktop ? (
                   <ParamFilterBar
                     index={session.catalogIndex}
@@ -419,6 +419,7 @@ export default function PortalNextApp() {
                 {session.isFetchingProducts ? <p className="py-8 text-center text-sm text-stone-500">Завантаження товарів…</p> : null}
                 {showFeaturedBlock ? (
                   <FeaturedProductCards
+                    wide
                     appId={session.appId}
                     items={visibleFeatured}
                     client={session.client}
@@ -434,6 +435,7 @@ export default function PortalNextApp() {
                   <p className="rounded-2xl border border-dashed border-stone-300 bg-white px-4 py-8 text-center text-sm text-stone-500">Під такий вибір нічого немає. Зніміть частину галочок.</p>
                 ) : stockMode && session.isFetchingProducts ? null : session.isArticleSearchActive || stockMode || session.selectedBrand || (session.selectedGroup && session.selectedGroup !== FEATURED_GROUP_ID) || session.selectedCategory || visibleProducts.length > 0 ? (
                 <ProductCatalog
+                  wide
                   appId={session.appId}
                   products={visibleProducts}
                   client={session.client}

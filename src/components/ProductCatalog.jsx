@@ -31,6 +31,7 @@ const ProductCatalog = ({
   uahRate = null,
   excludeDocIds = [],
   isArticleSearchActive = false,
+  wide = false,
 }) => {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [detailModal, setDetailModal] = useState(null);
@@ -346,7 +347,7 @@ const ProductCatalog = ({
                 Немає товарів для відображення, виберіть потрібну групу товарів
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              <div className={`grid gap-3 ${wide ? 'grid-cols-[repeat(auto-fill,minmax(15rem,1fr))]' : 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3'}`}>
                 {groupedRows.map((group) => {
                   const photo = tileImages[group.product.docId];
                   const photoKnown = photo != null;

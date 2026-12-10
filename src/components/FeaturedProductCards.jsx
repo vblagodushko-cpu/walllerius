@@ -61,6 +61,7 @@ export default function FeaturedProductCards({
   showOnlyInStock = false,
   showOnlyPartners = false,
   onAddToCart,
+  wide = false,
 }) {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [detailModal, setDetailModal] = useState(null);
@@ -268,7 +269,7 @@ export default function FeaturedProductCards({
         {cards.map(renderCard)}
       </div>
 
-      <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full">
+      <div className={`hidden sm:grid gap-3 w-full ${wide ? 'grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))]' : 'sm:grid-cols-2 lg:grid-cols-4'}`}>
         {cards.map(renderCard)}
       </div>
 
