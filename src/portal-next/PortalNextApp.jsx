@@ -50,11 +50,6 @@ function Toggle({ checked, onChange, label }) {
   );
 }
 
-const SWIPE_FROM_LEFT_MAX_PX = 148;
-const SWIPE_OPEN_MIN_DX_PX = 36;
-const SWIPE_HORIZONTAL_DOMINANCE = 1.12;
-const SWIPE_MAX_MS = 950;
-
 const SECTION_KEY = 'portalNextSection';
 const SECTIONS = [
   { id: 'catalog', label: 'Каталог', hint: 'Усі товари за групами та брендами' },
@@ -90,7 +85,6 @@ export default function PortalNextApp() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState('groups');
-  const swipeRef = useRef(null);
   const [toast, setToast] = useState(null);
   const [notice, setNotice] = useState(null);
   const [focusOrderId, setFocusOrderId] = useState(null);
@@ -155,27 +149,6 @@ export default function PortalNextApp() {
   useEffect(() => {
     if (isDesktop || view !== 'products') setDrawerOpen(false);
   }, [isDesktop, view]);
-
-  const swipeEnabled = !isDesktop && view === 'products' && !drawerOpen && !cartOpen;
-  const onSwipeStart = (e) => {
-    if (!swipeEnabled || e.touches.length !== 1) return;
-    if (e.target.closest?.('[role="dialog"]')) return;
-    const t = e.touches[0];
-    if (t.clientX > SWIPE_FROM_LEFT_MAX_PX) return;
-    swipeRef.current = { x0: t.clientX, y0: t.clientY, t0: Date.now() };
-  };
-  const onSwipeEnd = (e) => {
-    const st = swipeRef.current;
-    swipeRef.current = null;
-    if (!st || !swipeEnabled || e.changedTouches.length !== 1) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - st.x0;
-    const dy = t.clientY - st.y0;
-    if (dx < SWIPE_OPEN_MIN_DX_PX) return;
-    if (Math.abs(dy) > dx / SWIPE_HORIZONTAL_DOMINANCE) return;
-    if (Date.now() - st.t0 > SWIPE_MAX_MS) return;
-    setDrawerOpen(true);
-  };
 
   const setSection = (id) => {
     if (id === section) return;
@@ -305,6 +278,21 @@ export default function PortalNextApp() {
 
   const stockVisibility = { inStockOnly: session.showOnlyInStock, withPartners: session.showOnlyPartners };
   const hasCatalogSelection = Boolean(session.selectedBrand || session.selectedGroup || session.isArticleSearchActive || session.selectedCategory);
+  const currencySwitch = (
+    <div className="flex rounded-xl bg-stone-100 p-1 text-sm">
+      {['EUR', 'UAH'].map((code) => (
+        <button
+          key={code}
+          type="button"
+          onClick={() => session.setSelectedCurrency(code)}
+          className={`rounded-lg px-3 py-1 ${session.selectedCurrency === code ? 'bg-white font-medium text-indigo-700 shadow-sm' : 'text-stone-600'}`}
+        >
+          {code}
+        </button>
+      ))}
+    </div>
+  );
+
   const categorySelect = (
     <select
       className="rounded-xl border border-stone-200 px-2 py-2 text-sm md:py-1.5"
@@ -372,9 +360,6 @@ export default function PortalNextApp() {
   return (
     <div
       className="min-h-screen bg-stone-100 pb-24 text-stone-900 md:pb-8"
-      onTouchStart={onSwipeStart}
-      onTouchEnd={onSwipeEnd}
-      onTouchCancel={() => { swipeRef.current = null; }}
     >
       <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1760px] items-center gap-2 px-3 py-2 md:flex-wrap md:gap-3 md:px-4 md:py-3 lg:px-6">
@@ -433,6 +418,7 @@ export default function PortalNextApp() {
               </button>
             ))}
           </nav>
+          <div className="shrink-0 md:hidden">{currencySwitch}</div>
           <BalanceChip code="UAH" amount={session.balances.UAH} known={session.hasBalances} onOpen={() => openLedger('UAH')} />
           <BalanceChip code="EUR" amount={session.balances.EUR} known={session.hasBalances} onOpen={() => openLedger('EUR')} />
           {session.uahRate ? <span className="shrink-0 whitespace-nowrap text-xs text-stone-500">Курс {Number(session.uahRate).toFixed(2)}</span> : null}
@@ -454,18 +440,7 @@ export default function PortalNextApp() {
               Підбір оливи
             </a>
             <div className="flex items-center gap-2">
-              <div className="flex rounded-xl bg-stone-100 p-1 text-sm">
-                {['EUR', 'UAH'].map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    onClick={() => session.setSelectedCurrency(code)}
-                    className={`rounded-lg px-3 py-1 ${session.selectedCurrency === code ? 'bg-white font-medium text-indigo-700 shadow-sm' : 'text-stone-600'}`}
-                  >
-                    {code}
-                  </button>
-                ))}
-              </div>
+              <div className="hidden md:flex">{currencySwitch}</div>
               <button type="button" className="hidden whitespace-nowrap rounded-lg bg-indigo-700 px-2.5 py-1 text-sm font-medium text-white hover:bg-indigo-800 md:inline-block" onClick={() => setCartOpen(true)}>
                 Кошик{qtyCount ? ` · ${qtyCount}` : ''}
               </button>
@@ -550,7 +525,6 @@ export default function PortalNextApp() {
                 >
                   Підбір
                 </button>
-                {session.categories.length > 0 && !stockMode && section === 'catalog' ? categorySelect : null}
               </div>
               {section === 'search' ? (
                 <div className="rounded-2xl border border-stone-200 bg-white px-3 py-2.5">
@@ -573,16 +547,13 @@ export default function PortalNextApp() {
                     onShowResults={showParamResults}
                   />
                 </div>
-              ) : hasCatalogSelection ? (
+              ) : hasCatalogSelection && !stockMode ? (
                 <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-stone-200 bg-white px-3 py-2.5">
-                  <PortalListFilter value={listQuery} onChange={setListQuery} className="w-full" />
-                  {stockMode ? null : (
-                    <CatalogFilters
-                      category={session.selectedCategory}
-                      value={catalogFilters}
-                      onChange={setCatalogFilters}
-                    />
-                  )}
+                  <CatalogFilters
+                    category={session.selectedCategory}
+                    value={catalogFilters}
+                    onChange={setCatalogFilters}
+                  />
                 </div>
               ) : null}
             </div>
