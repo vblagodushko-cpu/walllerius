@@ -11,6 +11,7 @@ import SettlementsPage from '../SettlementsPage.jsx';
 import useDebouncedValue from '../admin/hooks/useDebouncedValue.js';
 import { FEATURED_GROUP_ID, usePortalSession } from './usePortalSession.js';
 import CatalogSidebar from './CatalogSidebar.jsx';
+import CatalogEdgeHandle from './CatalogEdgeHandle.jsx';
 import ParamFilterControls, { ParamSelectionRow } from './ParamFilterBar.jsx';
 import MobileParamBar from './MobileParamBar.jsx';
 import useIsDesktop from './useIsDesktop.js';
@@ -49,6 +50,11 @@ function Toggle({ checked, onChange, label }) {
   );
 }
 
+const SWIPE_FROM_LEFT_MAX_PX = 148;
+const SWIPE_OPEN_MIN_DX_PX = 36;
+const SWIPE_HORIZONTAL_DOMINANCE = 1.12;
+const SWIPE_MAX_MS = 950;
+
 const SECTION_KEY = 'portalNextSection';
 const SECTIONS = [
   { id: 'catalog', label: 'Каталог', hint: 'Усі товари за групами та брендами' },
@@ -81,6 +87,8 @@ export default function PortalNextApp() {
   const [section, setSectionState] = useState(readSection);
   const [cartOpen, setCartOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const swipeRef = useRef(null);
   const [toast, setToast] = useState(null);
   const [notice, setNotice] = useState(null);
   const [focusOrderId, setFocusOrderId] = useState(null);
@@ -135,9 +143,42 @@ export default function PortalNextApp() {
     if (section === 'catalog' && session.smartPanelMode === 'stock') session.setSmartPanelMode(lastCatalogTabRef.current);
   }, [section, session.smartPanelMode]);
 
+  useEffect(() => {
+    if (!drawerOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setDrawerOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawerOpen]);
+
+  useEffect(() => {
+    if (isDesktop || view !== 'products') setDrawerOpen(false);
+  }, [isDesktop, view]);
+
+  const swipeEnabled = !isDesktop && view === 'products' && !drawerOpen && !cartOpen;
+  const onSwipeStart = (e) => {
+    if (!swipeEnabled || e.touches.length !== 1) return;
+    if (e.target.closest?.('[role="dialog"]')) return;
+    const t = e.touches[0];
+    if (t.clientX > SWIPE_FROM_LEFT_MAX_PX) return;
+    swipeRef.current = { x0: t.clientX, y0: t.clientY, t0: Date.now() };
+  };
+  const onSwipeEnd = (e) => {
+    const st = swipeRef.current;
+    swipeRef.current = null;
+    if (!st || !swipeEnabled || e.changedTouches.length !== 1) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - st.x0;
+    const dy = t.clientY - st.y0;
+    if (dx < SWIPE_OPEN_MIN_DX_PX) return;
+    if (Math.abs(dy) > dx / SWIPE_HORIZONTAL_DOMINANCE) return;
+    if (Date.now() - st.t0 > SWIPE_MAX_MS) return;
+    setDrawerOpen(true);
+  };
+
   const setSection = (id) => {
     if (id === section) return;
     setSectionState(id);
+    setDrawerOpen(false);
     try { localStorage.setItem(SECTION_KEY, id); } catch { /* приватний режим */ }
     const url = new URL(window.location.href);
     url.searchParams.set('section', id);
@@ -284,12 +325,23 @@ export default function PortalNextApp() {
     },
     brandSearch: session.brandSearch,
     onBrandSearch: session.setBrandSearch,
-    onOpenGroup: (group) => { session.openGroup(group); },
-    onOpenBrand: (name) => { session.openBrand(name); },
+    onOpenGroup: (group) => {
+      const outcome = session.openGroup(group);
+      if (!isDesktop && outcome === 'close') setDrawerOpen(false);
+    },
+    onOpenBrand: (name) => {
+      session.openBrand(name);
+      if (!isDesktop) setDrawerOpen(false);
+    },
   };
 
   return (
-    <div className="min-h-screen bg-stone-100 pb-24 text-stone-900 md:pb-8">
+    <div
+      className="min-h-screen bg-stone-100 pb-24 text-stone-900 md:pb-8"
+      onTouchStart={onSwipeStart}
+      onTouchEnd={onSwipeEnd}
+      onTouchCancel={() => { swipeRef.current = null; }}
+    >
       <header className="sticky top-0 z-30 border-b border-stone-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1760px] items-center gap-2 px-3 py-2 md:flex-wrap md:gap-3 md:px-4 md:py-3 lg:px-6">
           <button
@@ -514,11 +566,6 @@ export default function PortalNextApp() {
                 </aside>
               ) : null}
               <section className="min-w-0">
-                {!isDesktop && section === 'catalog' && !hasCatalogSelection ? (
-                  <div className="mb-3">
-                    <CatalogSidebar layout="catalog" inline {...sidebarProps} />
-                  </div>
-                ) : null}
                 {catalogTitle || session.selectedBrand || session.selectedGroup || session.isArticleSearchActive ? (
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <h1 className="text-lg font-semibold">{catalogTitle}</h1>
@@ -570,8 +617,15 @@ export default function PortalNextApp() {
                   isArticleSearchActive={session.isArticleSearchActive}
                   excludeDocIds={showFeaturedBlock ? visibleFeatured.map((p) => p.docId).filter(Boolean) : []}
                 />
-                ) : !session.isFetchingProducts && !showFeaturedBlock && (isDesktop || section === 'search') ? (
-                  <p className="rounded-2xl border border-dashed border-stone-300 bg-white px-4 py-8 text-center text-sm text-stone-500">{section === 'search' ? (isDesktop ? 'Оберіть параметри угорі та бренди ліворуч, або знайдіть товар за артикулом.' : 'Оберіть параметри вище, або знайдіть товар за артикулом.') : 'Оберіть групу або бренд у каталозі, або знайдіть товар за артикулом.'}</p>
+                ) : !session.isFetchingProducts && !showFeaturedBlock ? (
+                  <div className="rounded-2xl border border-dashed border-stone-300 bg-white px-4 py-8 text-center text-sm text-stone-500">
+                    <p>{section === 'search' ? (isDesktop ? 'Оберіть параметри угорі та бренди ліворуч, або знайдіть товар за артикулом.' : 'Оберіть параметри вище, або знайдіть товар за артикулом.') : isDesktop ? 'Оберіть групу або бренд у каталозі, або знайдіть товар за артикулом.' : 'Оберіть групу або бренд у каталозі, або знайдіть товар за артикулом.'}</p>
+                    {!isDesktop ? (
+                      <button type="button" className="mt-3 rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-medium text-white active:bg-indigo-800" onClick={() => setDrawerOpen(true)}>
+                        {section === 'search' ? 'Обрати бренди' : 'Відкрити каталог'}
+                      </button>
+                    ) : null}
+                  </div>
                 ) : null}
                 {(stockMode ? session.stockHasMore : (session.phraseHasMore || session.hasMore)) && !session.isFetchingProducts ? (
                   <div className="mt-4 text-center">
@@ -615,6 +669,21 @@ export default function PortalNextApp() {
           />
         ) : null}
       </main>
+
+      {!isDesktop && view === 'products' ? (
+        <>
+          {drawerOpen ? null : <CatalogEdgeHandle onOpen={() => setDrawerOpen(true)} label={section === 'search' ? 'Бренди' : 'Каталог'} />}
+          {drawerOpen ? (
+            <button type="button" aria-label="Закрити каталог" className="fixed inset-0 z-40 bg-black/40" onClick={() => setDrawerOpen(false)} />
+          ) : null}
+          <aside
+            aria-hidden={!drawerOpen}
+            className={`fixed inset-y-0 left-0 z-50 flex w-[min(90vw,21rem)] flex-col bg-stone-100 pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-3 pr-2 pt-3 shadow-xl transition-transform duration-200 ease-out ${drawerOpen ? 'translate-x-0' : 'pointer-events-none -translate-x-full'}`}
+          >
+            <CatalogSidebar layout={section} {...sidebarProps} onClose={() => setDrawerOpen(false)} />
+          </aside>
+        </>
+      ) : null}
 
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-stone-200 bg-white md:hidden">
         {VIEWS.map((item) => (
