@@ -51,8 +51,8 @@ function Toggle({ checked, onChange, label }) {
 
 const SECTION_KEY = 'portalNextSection';
 const SECTIONS = [
-  { id: 'search', label: 'Підбір', hint: 'Пошук по параметрах: категорія, бренд, в’язкість, фасовка, допуски' },
   { id: 'catalog', label: 'Каталог', hint: 'Усі товари за групами та брендами' },
+  { id: 'search', label: 'Підбір', hint: 'Пошук по параметрах: категорія, бренд, в’язкість, фасовка, допуски' },
 ];
 
 function readSection() {
@@ -62,7 +62,7 @@ function readSection() {
     const saved = localStorage.getItem(SECTION_KEY);
     if (SECTIONS.some((item) => item.id === saved)) return saved;
   } catch { /* недоступне сховище */ }
-  return 'search';
+  return 'catalog';
 }
 
 export default function PortalNextApp() {
