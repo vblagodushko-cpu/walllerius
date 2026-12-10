@@ -20,10 +20,28 @@ export const EMPTY_STOCK_SEARCH = Object.freeze({
   viscosity: [],
   packs: [],
   tolerances: [],
+  text: "",
 });
 
 function upper(value) {
   return String(value || "").trim().toUpperCase();
+}
+
+function compactText(value) {
+  return String(value ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+export function textTokens(value) {
+  return String(value ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+}
+
+/** Усі слова мають бути в назві/артикулі картки; артикул без урахування роздільників (p999g12 → P999-G12). */
+function itemMatchesText(item, tokens) {
+  return tokens.every((token) => {
+    if (item.text.includes(token)) return true;
+    const flat = compactText(token);
+    return flat.length >= 3 && item.flat.includes(flat);
+  });
 }
 
 function systemOf(tag) {
@@ -49,6 +67,7 @@ export function decodeCatalogIndex(data) {
   const presentViscosity = new Set();
   const presentTolerance = new Set();
   const presentPacks = new Set();
+  let hasText = false;
   const items = rows
     .filter((row) => Array.isArray(row) && row[0])
     .map((row) => {
@@ -61,7 +80,10 @@ export function decodeCatalogIndex(data) {
         viscosity: tagsOf(row[4]),
         tolerances: new Set(tagsOf(row[5])),
         flags: Number(row[6]) || 0,
+        text: `${brands[Number(row[1])] || ""} ${row[7] || ""}`.toLowerCase(),
       };
+      item.flat = compactText(item.text);
+      if (row[7]) hasText = true;
       item.viscosity.forEach((tag) => presentViscosity.add(tag));
       item.tolerances.forEach((tag) => presentTolerance.add(tag));
       item.packBuckets.forEach((id) => presentPacks.add(id));
@@ -76,6 +98,7 @@ export function decodeCatalogIndex(data) {
     presentViscosity,
     presentTolerance,
     presentPacks,
+    hasText,
   };
 }
 
@@ -88,12 +111,13 @@ export function normalizeStockSearch(value) {
     viscosity: list(sel.viscosity, upper),
     packs: list(sel.packs),
     tolerances: list(sel.tolerances, upper),
+    text: String(sel.text || "").replace(/\s+/g, " ").trim(),
   };
 }
 
 export function stockSearchCount(value) {
   const sel = normalizeStockSearch(value);
-  return (sel.category ? 1 : 0) + sel.brands.length + sel.viscosity.length + sel.packs.length + sel.tolerances.length;
+  return (sel.category ? 1 : 0) + (sel.text ? 1 : 0) + sel.brands.length + sel.viscosity.length + sel.packs.length + sel.tolerances.length;
 }
 
 export function toggleValue(list, value) {
@@ -132,12 +156,14 @@ export function searchStockIndex(index, selection, visibility = {}) {
   const viscosity = new Set(sel.viscosity);
   const packs = new Set(sel.packs);
   const tolerances = sel.tolerances.map((tag) => expandToleranceFilterTag(tag)).filter((codes) => codes.length);
+  const tokens = textTokens(sel.text);
 
   const counts = { category: new Map(), brand: new Map(), viscosity: new Map(), pack: new Map() };
   const matched = [];
 
   index.items.forEach((item) => {
     if (!stockItemVisible(item.flags, visibility)) return;
+    if (tokens.length && !itemMatchesText(item, tokens)) return;
     if (!tolerances.every((codes) => codes.some((code) => item.tolerances.has(code)))) return;
     const c = !sel.category || item.categories.includes(categoryId);
     const b = !brandIds.size || brandIds.has(item.brand);
@@ -208,6 +234,7 @@ export function stockSearchChips(value) {
   const sel = normalizeStockSearch(value);
   const pack = (id) => PACK_BUCKETS.find((bucket) => bucket.id === id)?.label || id;
   return [
+    ...(sel.text ? [{ key: "text", label: `«${sel.text}»`, patch: { text: "" } }] : []),
     ...(sel.category ? [{ key: "category", label: sel.category, patch: { category: "" } }] : []),
     ...sel.brands.map((name) => ({ key: `b:${name}`, label: name, patch: { brands: sel.brands.filter((x) => x !== name) } })),
     ...sel.viscosity.map((tag) => ({ key: `v:${tag}`, label: viscosityFilterChipLabel(tag), patch: { viscosity: sel.viscosity.filter((x) => x !== tag) } })),

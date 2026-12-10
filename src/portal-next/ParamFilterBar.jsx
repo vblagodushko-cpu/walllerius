@@ -28,6 +28,8 @@ export default function ParamFilterBar({
   index, loading, error, onReload, onEnsureIndex, result, selection, onChange, visibility, active, onShowResults,
 }) {
   const [openId, setOpenId] = useState('');
+  const [draft, setDraft] = useState(selection.text || '');
+  const textReady = !index || index.hasText;
   const rootRef = useRef(null);
   const patch = (next) => onChange((current) => ({ ...current, ...next }));
 
@@ -46,6 +48,17 @@ export default function ParamFilterBar({
       document.removeEventListener('keydown', onKey);
     };
   }, [openId]);
+
+  useEffect(() => {
+    setDraft(selection.text || '');
+  }, [selection.text]);
+
+  const applyText = (event) => {
+    event.preventDefault();
+    onEnsureIndex?.();
+    setOpenId('');
+    patch({ text: draft.replace(/\s+/g, ' ').trim() });
+  };
 
   const toggle = (id) => {
     onEnsureIndex?.();
@@ -139,6 +152,25 @@ export default function ParamFilterBar({
             </div>
           );
         })}
+        <form onSubmit={applyText} className="flex items-center gap-1.5">
+          <input
+            type="search"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            disabled={!textReady}
+            aria-label="Слово в назві або артикул"
+            title={textReady ? 'Усі слова мають бути в назві чи артикулі картки. Діє після натискання «Застосувати» або Enter.' : 'Індекс ще без назв товарів, зачекайте на оновлення'}
+            placeholder={textReady ? 'Слово в назві або артикул' : 'Текст недоступний до оновлення індексу'}
+            className="w-52 rounded-xl border border-stone-200 px-3 py-1.5 text-sm outline-none focus:border-indigo-400 disabled:bg-stone-50 disabled:text-stone-400"
+          />
+          <button
+            type="submit"
+            disabled={!textReady || draft.trim() === (selection.text || '')}
+            className="rounded-xl border border-indigo-300 bg-white px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-40"
+          >
+            Застосувати
+          </button>
+        </form>
         {chips.map((chip) => (
           <button
             key={chip.key}

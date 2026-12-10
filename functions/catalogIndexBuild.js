@@ -35,6 +35,10 @@ function preferredSpelling(values) {
   return (raw) => chosen.get(brandGroupKey(raw)) || cleanText(raw);
 }
 
+function searchText(card) {
+  return cleanText([card?.correctName, card?.id, ...(Array.isArray(card?.synonyms) ? card.synonyms : [])].filter(Boolean).join(" ")).toLowerCase();
+}
+
 function stockFlags(product) {
   let flags = 0;
   (Array.isArray(product?.offers) ? product.offers : []).forEach((offer) => {
@@ -80,7 +84,8 @@ function cardLookup(cards, normalizeArticle, normalizeBrandKey) {
 }
 
 /**
- * rows: [docId, brandIndex, categoryIndexes[], pack, viscosityTagIndexes[], toleranceTagIndexes[], flags]
+ * rows: [docId, brandIndex, categoryIndexes[], pack, viscosityTagIndexes[], toleranceTagIndexes[], flags, searchText]
+ * searchText — назва з картки, артикул і синоніми малими літерами (для текстового фільтра в підборі).
  * Firestore не тримає масиви в масивах, тому rows у документі лежать JSON-рядком.
  */
 function buildCatalogIndex(cards, products, { normalizeArticle, normalizeBrandKey }) {
@@ -132,6 +137,7 @@ function buildCatalogIndex(cards, products, { normalizeArticle, normalizeBrandKe
       tagIds(card.viscosityTags),
       tagIds(card.toleranceTags),
       stockFlags(product),
+      searchText(card),
     ];
   });
 
