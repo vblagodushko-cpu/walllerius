@@ -324,6 +324,23 @@ function normalizeToleranceTags(values) {
   return Array.from(tags).slice(0, 50);
 }
 
+function tolerancePromptCatalog() {
+  const systems = Object.entries(TOLERANCE_SYSTEMS).map(([system, cfg]) => (
+    `${system} (${cfg.label}): ${cfg.options.join(", ")}`
+  ));
+  const groups = Object.entries(TOLERANCE_FILTER_PROFILES).map(([name, list]) => (
+    `${name}: ${list.length ? list.join(", ") : "без допусків"}`
+  ));
+  return [
+    "Пиши людським текстом «СИСТЕМА КОД», кілька значень через кому. Код бери лише звідси.",
+    "Плюс обов'язковий: VW G12, VW G12+ і VW G12++ — різні. CHRYSLER ATF+4 не плутай з BMW ATF-4.",
+    "Став лише допуски своєї групи товару.",
+    ...systems,
+    "Групи:",
+    ...groups,
+  ].join("\n");
+}
+
 function toleranceGroupsFromTags(tags) {
   const groups = new Set();
   (Array.isArray(tags) ? tags : []).forEach((tag) => {
@@ -340,4 +357,5 @@ module.exports = {
   normalizeToleranceTag,
   normalizeToleranceTags,
   toleranceGroupsFromTags,
+  tolerancePromptCatalog,
 };

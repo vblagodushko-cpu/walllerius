@@ -15,6 +15,7 @@ const {
 const {
   parseToleranceTags,
   toleranceGroupsFromTags,
+  tolerancePromptCatalog,
 } = require("./shared/tolerances");
 const {
   parseViscosityTags,
@@ -346,12 +347,13 @@ function buildPrompt({
     existingMaster: existing,
     fieldsToFill: targetFields,
     allowedCategories: categoryNames,
+    allowedTolerances: tolerancePromptCatalog(),
     rules: [
       "Відповідь українською.",
       "Заповнюй лише fieldsToFill.",
       "categories — 1–3 назви з allowedCategories. Якщо товар це олива, рідина, фільтр, мастило чи автохімія, категорію обов'язково обери. Порожній categories лише коли жодна назва зі списку не підходить.",
       "synonyms — лише інше написання цього самого артикула, якщо воно дослівно є в currentName або в sourceDocuments. Якщо такого написання немає, поверни []. Не вигадуй кроси, OEM-номери, дефіси чи пробіли. Не записуй у synonyms в'язкість, допуски й об'єм.",
-      "tolerances — пиши людським текстом, але тільки реальні стандарти/допуски: ACEA, API, ILSAC, JASO, MB, VW, BMW, Renault, Ford, GM, ZF, MAN, DOT, ISO, SAE.",
+      "tolerances — лише коди з allowedTolerances, у форматі «СИСТЕМА КОД» (наприклад VW 504.00, ACEA C3, CHRYSLER ATF+4, VW G12+, NLGI 2, ASTM D3306, TOYOTA ATF-WS). Не вигадуй код, якого немає в списку, і не став допуск чужої групи.",
       "viscosities — в'язкість у форматі SAE (5W-30, 10W-40, 75W-90) або ISO VG (ISO VG 46, ISO VG 68). Лише реальні класи.",
       "pack — об'єм у літрах, лише число без одиниць: \"0.2\", \"1\", \"4\", \"5\", \"20\". Не пиши \"200 мл\", \"4л\", \"4 л\", \"1L\". 200 мл → \"0.2\". Для штучних товарів (фільтри, свічки) — порожній рядок.",
       "Якщо даних недостатньо для tolerances, viscosities, pack чи synonyms — порожній рядок або [] і поясни в notes. На categories це правило не поширюється.",
@@ -409,7 +411,8 @@ function buildCategoryRetryPrompt({ brand, id, productName, categoryNames, previ
 const SYSTEM_PROMPT =
   "Ти каталогіст B2B автозапчастин та автохімії в Україні. " +
   "Повертай лише валідний JSON за responseSchema. Без markdown. " +
-  "Синоніми артикула не вигадуй: якщо іншого написання немає у вхідних даних, synonyms має бути порожнім масивом.";
+  "Синоніми артикула не вигадуй: якщо іншого написання немає у вхідних даних, synonyms має бути порожнім масивом. " +
+  "Допуски бери тільки з allowedTolerances. Плюс у коді не викидай.";
 
 exports.suggestProductEnrichment = onCall(
   { region: REGION, cors: true },
