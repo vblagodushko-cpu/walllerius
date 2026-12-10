@@ -54,7 +54,7 @@ export default function CatalogSidebar({
       )}
 
       {mode === 'groups' ? (
-        <div className="min-h-0 flex-1 space-y-1 overflow-auto">
+        <div className="min-h-0 flex-1 space-y-1 overflow-auto md:flex-none md:overflow-visible">
           {groups.map((group) => {
             const groupType = group.groupType || (group.filterType === 'category' ? 'category' : 'preset');
             const isExpanded = expandedGroup === group.id;

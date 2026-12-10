@@ -562,7 +562,7 @@ export default function PortalNextApp() {
             )}
             <div className="md:grid md:grid-cols-[clamp(15rem,19vw,19rem)_minmax(0,1fr)] md:gap-4">
               {isDesktop ? (
-                <aside className="md:flex md:min-w-0 md:max-h-[calc(100vh-8rem)]">
+                <aside className={`md:flex md:min-w-0 ${section === 'catalog' && session.smartPanelMode !== 'brands' ? 'md:self-start' : 'md:max-h-[calc(100vh-8rem)]'}`}>
                   <CatalogSidebar layout={section} {...sidebarProps} />
                 </aside>
               ) : null}
