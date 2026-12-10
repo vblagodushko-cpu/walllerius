@@ -62,6 +62,7 @@ const SECTIONS = [
 ];
 
 function readSection() {
+  if (typeof window !== 'undefined' && window.matchMedia && !window.matchMedia('(min-width: 768px)').matches) return 'catalog';
   try {
     const fromUrl = new URLSearchParams(window.location.search).get('section');
     if (SECTIONS.some((item) => item.id === fromUrl)) return fromUrl;
@@ -88,6 +89,7 @@ export default function PortalNextApp() {
   const [cartOpen, setCartOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState('groups');
   const swipeRef = useRef(null);
   const [toast, setToast] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -179,16 +181,27 @@ export default function PortalNextApp() {
     if (id === section) return;
     setSectionState(id);
     setDrawerOpen(false);
-    try { localStorage.setItem(SECTION_KEY, id); } catch { /* приватний режим */ }
-    const url = new URL(window.location.href);
-    url.searchParams.set('section', id);
-    window.history.replaceState(null, '', url);
+    if (window.matchMedia('(min-width: 768px)').matches) {
+      try { localStorage.setItem(SECTION_KEY, id); } catch { /* приватний режим */ }
+      const url = new URL(window.location.href);
+      url.searchParams.set('section', id);
+      window.history.replaceState(null, '', url);
+    }
     session.resetCatalogSelection();
     setListQuery('');
   };
 
   const stockMode = session.stockSearchActive;
   const legacyFilters = !isDesktop;
+
+  const toggleMobileSearch = () => {
+    if (section === 'search') {
+      setStockSelection(EMPTY_STOCK_SEARCH);
+      setSection('catalog');
+    } else {
+      setSection('search');
+    }
+  };
 
   const showParamResults = () => {
     if (!stockResult) return;
@@ -332,6 +345,27 @@ export default function PortalNextApp() {
     onOpenBrand: (name) => {
       session.openBrand(name);
       if (!isDesktop) setDrawerOpen(false);
+    },
+  };
+
+  const leaveSearchForCatalog = () => {
+    if (section !== 'search') return;
+    setStockSelection(EMPTY_STOCK_SEARCH);
+    setSection('catalog');
+  };
+  const drawerProps = {
+    ...sidebarProps,
+    mode: drawerTab,
+    onMode: setDrawerTab,
+    onOpenGroup: (group) => {
+      leaveSearchForCatalog();
+      const outcome = session.openGroup(group);
+      if (outcome === 'close') setDrawerOpen(false);
+    },
+    onOpenBrand: (name) => {
+      leaveSearchForCatalog();
+      session.openBrand(name);
+      setDrawerOpen(false);
     },
   };
 
@@ -505,23 +539,17 @@ export default function PortalNextApp() {
             </div>
             ) : (
             <div className="mb-3 space-y-2">
-              <div className="grid grid-cols-2 gap-1 rounded-2xl bg-stone-200/70 p-1" role="tablist" aria-label="Розділ каталогу">
-                {SECTIONS.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={section === item.id}
-                    onClick={() => setSection(item.id)}
-                    className={`rounded-xl px-3 py-2.5 text-sm font-semibold ${section === item.id ? 'bg-white text-indigo-700 shadow-sm' : 'text-stone-600'}`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-stone-200 bg-white px-3 py-2.5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-stone-200 bg-white px-3 py-2.5">
                 <Toggle checked={session.showOnlyInStock} onChange={session.setShowOnlyInStock} label="Наявні" />
                 <Toggle checked={session.showOnlyPartners} onChange={session.setShowOnlyPartners} label="Партнери" />
+                <button
+                  type="button"
+                  aria-pressed={section === 'search'}
+                  onClick={toggleMobileSearch}
+                  className={`ml-auto rounded-xl px-3 py-1.5 text-sm font-semibold ${section === 'search' ? 'bg-indigo-700 text-white' : 'bg-indigo-50 text-indigo-700 active:bg-indigo-100'}`}
+                >
+                  Підбір
+                </button>
                 {session.categories.length > 0 && !stockMode && section === 'catalog' ? categorySelect : null}
               </div>
               {section === 'search' ? (
@@ -619,11 +647,18 @@ export default function PortalNextApp() {
                 />
                 ) : !session.isFetchingProducts && !showFeaturedBlock ? (
                   <div className="rounded-2xl border border-dashed border-stone-300 bg-white px-4 py-8 text-center text-sm text-stone-500">
-                    <p>{section === 'search' ? (isDesktop ? 'Оберіть параметри угорі та бренди ліворуч, або знайдіть товар за артикулом.' : 'Оберіть параметри вище, або знайдіть товар за артикулом.') : isDesktop ? 'Оберіть групу або бренд у каталозі, або знайдіть товар за артикулом.' : 'Оберіть групу або бренд у каталозі, або знайдіть товар за артикулом.'}</p>
+                    <p>{section === 'search' ? (isDesktop ? 'Оберіть параметри угорі та бренди ліворуч, або знайдіть товар за артикулом.' : 'Оберіть параметри вище, або знайдіть товар за артикулом.') : 'Оберіть групу або бренд у каталозі, або знайдіть товар за артикулом.'}</p>
                     {!isDesktop ? (
-                      <button type="button" className="mt-3 rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-medium text-white active:bg-indigo-800" onClick={() => setDrawerOpen(true)}>
-                        {section === 'search' ? 'Обрати бренди' : 'Відкрити каталог'}
-                      </button>
+                      <div className="mt-3 flex flex-wrap justify-center gap-2">
+                        <button type="button" className="rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-medium text-white active:bg-indigo-800" onClick={() => setDrawerOpen(true)}>
+                          Відкрити каталог
+                        </button>
+                        {section === 'catalog' ? (
+                          <button type="button" className="rounded-xl bg-indigo-50 px-5 py-2.5 text-sm font-medium text-indigo-700 active:bg-indigo-100" onClick={toggleMobileSearch}>
+                            Підбір по параметрах
+                          </button>
+                        ) : null}
+                      </div>
                     ) : null}
                   </div>
                 ) : null}
@@ -672,7 +707,7 @@ export default function PortalNextApp() {
 
       {!isDesktop && view === 'products' ? (
         <>
-          {drawerOpen ? null : <CatalogEdgeHandle onOpen={() => setDrawerOpen(true)} label={section === 'search' ? 'Бренди' : 'Каталог'} />}
+          {drawerOpen ? null : <CatalogEdgeHandle onOpen={() => setDrawerOpen(true)} label="Каталог" />}
           {drawerOpen ? (
             <button type="button" aria-label="Закрити каталог" className="fixed inset-0 z-40 bg-black/40" onClick={() => setDrawerOpen(false)} />
           ) : null}
@@ -680,7 +715,7 @@ export default function PortalNextApp() {
             aria-hidden={!drawerOpen}
             className={`fixed inset-y-0 left-0 z-50 flex w-[min(90vw,21rem)] flex-col bg-stone-100 pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-3 pr-2 pt-3 shadow-xl transition-transform duration-200 ease-out ${drawerOpen ? 'translate-x-0' : 'pointer-events-none -translate-x-full'}`}
           >
-            <CatalogSidebar layout={section} {...sidebarProps} onClose={() => setDrawerOpen(false)} />
+            <CatalogSidebar layout="catalog" {...drawerProps} onClose={() => setDrawerOpen(false)} />
           </aside>
         </>
       ) : null}

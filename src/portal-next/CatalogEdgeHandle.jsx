@@ -20,7 +20,7 @@ function initialTop() {
       if (Number.isFinite(n)) return clampTop(n, vh);
     }
   } catch { /* недоступне сховище */ }
-  return clampTop(vh * 0.36, vh);
+  return clampTop(vh * 0.58, vh);
 }
 
 /** Ручка на лівому краї: тап відкриває каталог, утримання ~0,5 с + перетягування змінює положення. */
@@ -50,6 +50,8 @@ export default function CatalogEdgeHandle({ onOpen, label = 'Каталог' }) 
     window.addEventListener('resize', onResize);
     return () => {
       window.removeEventListener('resize', onResize);
+      if (holdRef.current?.timer != null) window.clearTimeout(holdRef.current.timer);
+      holdRef.current = null;
       unlockScroll();
     };
   }, [unlockScroll]);
