@@ -60,7 +60,7 @@ export default function ParamFilterBar({
   };
 
   const chips = stockSearchChips(selection);
-  const hint = `Шукає по всьому складу серед товарів з майстер-карткою. Бренди вибираються у вкладці «СКЛАД» зліва. ${scopeLabel(visibility)}${index?.builtAt ? `. Дані ${builtAtLabel(index.builtAt)}` : ''}.`;
+  const hint = `Шукає по всьому складу серед товарів з майстер-карткою. Бренди вибираються зліва. ${scopeLabel(visibility)}${index?.builtAt ? `. Дані ${builtAtLabel(index.builtAt)}` : ''}.`;
 
   return (
     <div ref={rootRef} className="mb-3 rounded-2xl border border-stone-200 bg-white px-3 py-2">

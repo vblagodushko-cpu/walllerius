@@ -5,6 +5,7 @@ import StockSearchPanel from './StockSearchPanel.jsx';
 const STOCK_TAB_LABEL = 'СКЛАД';
 
 export default function CatalogSidebar({
+  layout = null,
   mode: requestedMode,
   onMode,
   groups,
@@ -19,7 +20,11 @@ export default function CatalogSidebar({
   stockPanel = null,
   onClose,
 }) {
-  const mode = stockPanel || requestedMode !== 'stock' ? requestedMode : 'groups';
+  const mode = layout === 'search'
+    ? 'stock'
+    : layout === 'catalog'
+      ? (requestedMode === 'brands' ? 'brands' : 'groups')
+      : stockPanel || requestedMode !== 'stock' ? requestedMode : 'groups';
   const debouncedBrandSearch = useDebouncedValue(brandSearch, 400);
   const visibleBrands = useMemo(() => {
     const q = debouncedBrandSearch.trim().toLowerCase();
@@ -28,18 +33,22 @@ export default function CatalogSidebar({
   }, [brands, debouncedBrandSearch]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col rounded-2xl border border-stone-200 bg-white p-3">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-2xl border border-stone-200 bg-white p-3">
       <div className="mb-3 flex items-center justify-between gap-2 md:hidden">
         <span className="text-sm font-semibold text-stone-900">Каталог</span>
         <button type="button" className="rounded-lg px-2 py-1 text-lg leading-none text-stone-500 hover:bg-stone-100" onClick={onClose} aria-label="Закрити каталог">×</button>
       </div>
-      <div className={`mb-3 grid ${stockPanel ? 'grid-cols-3' : 'grid-cols-2'} gap-1 rounded-xl bg-stone-100 p-1`}>
-        <button type="button" className={`rounded-lg px-2 py-1.5 text-sm font-medium ${mode === 'groups' ? 'bg-white text-indigo-700 shadow-sm' : 'text-stone-600'}`} onClick={() => onMode('groups')}>Групи</button>
-        <button type="button" className={`rounded-lg px-2 py-1.5 text-sm font-medium ${mode === 'brands' ? 'bg-white text-indigo-700 shadow-sm' : 'text-stone-600'}`} onClick={() => onMode('brands')}>Бренди</button>
-        {stockPanel ? (
-          <button type="button" className={`rounded-lg px-2 py-1.5 text-sm font-medium ${mode === 'stock' ? 'bg-white text-indigo-700 shadow-sm' : 'text-stone-600'}`} onClick={() => onMode('stock')}>{STOCK_TAB_LABEL}</button>
-        ) : null}
-      </div>
+      {layout === 'search' ? (
+        <p className="mb-2 px-1 text-sm font-semibold text-stone-900">Бренди</p>
+      ) : (
+        <div className={`mb-3 grid ${stockPanel && !layout ? 'grid-cols-3' : 'grid-cols-2'} gap-1 rounded-xl bg-stone-100 p-1`}>
+          <button type="button" className={`rounded-lg px-2 py-1.5 text-sm font-medium ${mode === 'groups' ? 'bg-white text-indigo-700 shadow-sm' : 'text-stone-600'}`} onClick={() => onMode('groups')}>{layout ? 'За групами' : 'Групи'}</button>
+          <button type="button" className={`rounded-lg px-2 py-1.5 text-sm font-medium ${mode === 'brands' ? 'bg-white text-indigo-700 shadow-sm' : 'text-stone-600'}`} onClick={() => onMode('brands')}>{layout ? 'Усі бренди' : 'Бренди'}</button>
+          {stockPanel && !layout ? (
+            <button type="button" className={`rounded-lg px-2 py-1.5 text-sm font-medium ${mode === 'stock' ? 'bg-white text-indigo-700 shadow-sm' : 'text-stone-600'}`} onClick={() => onMode('stock')}>{STOCK_TAB_LABEL}</button>
+          ) : null}
+        </div>
+      )}
 
       {mode === 'groups' ? (
         <div className="min-h-0 flex-1 space-y-1 overflow-auto">

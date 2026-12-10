@@ -48,6 +48,22 @@ function Toggle({ checked, onChange, label }) {
   );
 }
 
+const SECTION_KEY = 'portalNextSection';
+const SECTIONS = [
+  { id: 'search', label: 'Підбір', hint: 'Пошук по параметрах: категорія, бренд, в’язкість, фасовка, допуски' },
+  { id: 'catalog', label: 'Каталог', hint: 'Усі товари за групами та брендами' },
+];
+
+function readSection() {
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get('section');
+    if (SECTIONS.some((item) => item.id === fromUrl)) return fromUrl;
+    const saved = localStorage.getItem(SECTION_KEY);
+    if (SECTIONS.some((item) => item.id === saved)) return saved;
+  } catch { /* недоступне сховище */ }
+  return 'search';
+}
+
 export default function PortalNextApp() {
   const session = usePortalSession();
   const [view, setViewState] = useState(() => {
@@ -61,6 +77,7 @@ export default function PortalNextApp() {
     else url.searchParams.set('view', id);
     window.history.replaceState(null, '', url);
   };
+  const [section, setSectionState] = useState(readSection);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -88,13 +105,17 @@ export default function PortalNextApp() {
   const stockKey = stockResult && stockCount ? `q:${stockResult.docIds.join('|')}` : '';
   const debouncedStockKey = useDebouncedValue(stockKey, 400);
   const shownStockKeyRef = useRef('');
-  const prevPanelModeRef = useRef(session.smartPanelMode);
+  const prevPanelModeRef = useRef(false);
 
   // Десктоп: рядок фільтрів над результатами. Мобільний: вкладка СКЛАД у шторці каталогу.
+  const searchActive = isDesktop ? section === 'search' : session.smartPanelMode === 'stock';
   useEffect(() => {
-    const enteredStock = session.smartPanelMode === 'stock' && prevPanelModeRef.current !== 'stock';
-    prevPanelModeRef.current = session.smartPanelMode;
-    if (!isDesktop && session.smartPanelMode !== 'stock') return;
+    const enteredStock = searchActive && !prevPanelModeRef.current;
+    prevPanelModeRef.current = searchActive;
+    if (!searchActive) {
+      shownStockKeyRef.current = '';
+      return;
+    }
     if (!debouncedStockKey) {
       if (shownStockKeyRef.current) session.clearStockResults();
       shownStockKeyRef.current = '';
@@ -103,7 +124,28 @@ export default function PortalNextApp() {
     if (!enteredStock && shownStockKeyRef.current === debouncedStockKey) return;
     shownStockKeyRef.current = debouncedStockKey;
     session.showStockResults(debouncedStockKey.slice(2).split('|').filter(Boolean));
-  }, [debouncedStockKey, session.smartPanelMode, isDesktop]);
+  }, [debouncedStockKey, searchActive]);
+
+  const lastCatalogTabRef = useRef('groups');
+  useEffect(() => {
+    if (session.smartPanelMode !== 'stock') lastCatalogTabRef.current = session.smartPanelMode;
+  }, [session.smartPanelMode]);
+  useEffect(() => {
+    if (!isDesktop) return;
+    if (section === 'search' && session.smartPanelMode !== 'stock') session.setSmartPanelMode('stock');
+    if (section === 'catalog' && session.smartPanelMode === 'stock') session.setSmartPanelMode(lastCatalogTabRef.current);
+  }, [isDesktop, section, session.smartPanelMode]);
+
+  const setSection = (id) => {
+    if (id === section) return;
+    setSectionState(id);
+    try { localStorage.setItem(SECTION_KEY, id); } catch { /* приватний режим */ }
+    const url = new URL(window.location.href);
+    url.searchParams.set('section', id);
+    window.history.replaceState(null, '', url);
+    session.resetCatalogSelection();
+    setListQuery('');
+  };
 
   const stockMode = session.stockSearchActive;
   const legacyFilters = !isDesktop;
@@ -306,9 +348,26 @@ export default function PortalNextApp() {
             <PortalNewsNotice onOpenProfile={() => setView('profile')} />
             <div className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl border border-stone-200 bg-white px-3 py-2">
               <button type="button" className="rounded-xl bg-stone-900 px-3 py-1.5 text-sm text-white md:hidden" onClick={() => setCatalogOpen(true)}>Каталог</button>
+              {isDesktop ? (
+                <div className="inline-flex rounded-xl bg-stone-100 p-1" role="tablist" aria-label="Розділ каталогу">
+                  {SECTIONS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={section === item.id}
+                      title={item.hint}
+                      onClick={() => setSection(item.id)}
+                      className={`rounded-lg px-3 py-1 text-sm font-medium ${section === item.id ? 'bg-white text-indigo-700 shadow-sm' : 'text-stone-600 hover:text-stone-900'}`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               <Toggle checked={session.showOnlyInStock} onChange={session.setShowOnlyInStock} label="Наявні" />
               <Toggle checked={session.showOnlyPartners} onChange={session.setShowOnlyPartners} label="Партнери" />
-              {session.categories.length > 0 && !stockMode ? (
+              {session.categories.length > 0 && !stockMode && (!isDesktop || section === 'catalog') ? (
                 <select
                   className="rounded-xl border border-stone-200 px-2 py-1.5 text-sm"
                   value={session.selectedCategory || ''}
@@ -334,8 +393,9 @@ export default function PortalNextApp() {
               )}
             </div>
             <div className="md:grid md:grid-cols-[clamp(15rem,19vw,19rem)_minmax(0,1fr)] md:gap-4">
-              <aside className={`fixed inset-y-0 left-0 z-40 flex w-[min(90vw,20rem)] bg-stone-100 p-3 shadow-xl transition-transform md:static md:z-auto md:flex md:max-h-[calc(100vh-8rem)] md:w-auto md:translate-x-0 md:bg-transparent md:p-0 md:shadow-none ${catalogOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
+              <aside className={`fixed inset-y-0 left-0 z-40 flex w-[min(90vw,20rem)] bg-stone-100 p-3 shadow-xl transition-transform md:static md:z-auto md:flex md:min-w-0 md:max-h-[calc(100vh-8rem)] md:w-auto md:translate-x-0 md:bg-transparent md:p-0 md:shadow-none ${catalogOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
                 <CatalogSidebar
+                  layout={isDesktop ? section : undefined}
                   mode={session.smartPanelMode}
                   onMode={session.setSmartPanelMode}
                   groups={session.sidebarProductGroups}
@@ -370,7 +430,7 @@ export default function PortalNextApp() {
               </aside>
               {catalogOpen ? <button type="button" className="fixed inset-0 z-30 bg-stone-900/40 md:hidden" aria-label="Закрити каталог" onClick={() => setCatalogOpen(false)} /> : null}
               <section className="min-w-0">
-                {isDesktop ? (
+                {isDesktop && section === 'search' ? (
                   <ParamFilterBar
                     index={session.catalogIndex}
                     loading={session.catalogIndexLoading}
@@ -451,7 +511,7 @@ export default function PortalNextApp() {
                   excludeDocIds={showFeaturedBlock ? visibleFeatured.map((p) => p.docId).filter(Boolean) : []}
                 />
                 ) : !session.isFetchingProducts && !showFeaturedBlock ? (
-                  <p className="rounded-2xl border border-dashed border-stone-300 bg-white px-4 py-8 text-center text-sm text-stone-500">Оберіть групу або бренд у каталозі, або знайдіть товар за артикулом.</p>
+                  <p className="rounded-2xl border border-dashed border-stone-300 bg-white px-4 py-8 text-center text-sm text-stone-500">{isDesktop && section === 'search' ? 'Оберіть параметри угорі та бренди ліворуч, або знайдіть товар за артикулом.' : 'Оберіть групу або бренд у каталозі, або знайдіть товар за артикулом.'}</p>
                 ) : null}
                 {(stockMode ? session.stockHasMore : (session.phraseHasMore || session.hasMore)) && !session.isFetchingProducts ? (
                   <div className="mt-4 text-center">
