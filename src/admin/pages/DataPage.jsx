@@ -6,6 +6,7 @@ import {
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../firebase-config";
 import BrandManager from "../components/BrandManager.jsx";
+import MasterDataTable from "../components/MasterDataTable.jsx";
 
 const appId = import.meta.env.VITE_PROJECT_ID;
 if (!appId) {
@@ -603,6 +604,7 @@ function BrandTools({ setStatus }) {
 
 /** ---------- 3) Product Master Data import ---------- */
 function ImportProductMasterData({ setStatus }) {
+  const [screen, setScreen] = useState("table");
   const [count, setCount] = useState(0);
   const [exporting, setExporting] = useState(false);
   const [exportingAll, setExportingAll] = useState(false);
@@ -883,8 +885,18 @@ function ImportProductMasterData({ setStatus }) {
     runMasterImport(f, "partial");
   };
 
+  const screenTab = (key, label) => (
+    <button
+      type="button"
+      onClick={() => setScreen(key)}
+      className={`px-3 py-2 rounded-2xl text-sm ${screen === key ? "bg-indigo-600 text-white" : "bg-slate-100 hover:bg-slate-200"}`}
+    >
+      {label}
+    </button>
+  );
+
   return (
-    <Section title="Майстер-дані товарів" right={
+    <Section title="Майстер-дані товарів" right={screen === "excel" ? (
       <div className="flex gap-2">
         <button
           className={`${secondary} disabled:opacity-60`}
@@ -909,7 +921,13 @@ function ImportProductMasterData({ setStatus }) {
         <input type="file" accept=".xlsx,.csv" className="hidden" onChange={onFilePartial} disabled={importing} />
       </label>
       </div>
-    }>
+    ) : null}>
+      <div className="mb-4 flex gap-2">
+        {screenTab("table", "Таблиця")}
+        {screenTab("excel", "Імпорт Excel")}
+      </div>
+      {screen === "table" ? <MasterDataTable setStatus={setStatus} /> : (
+      <>
       <div className="space-y-4">
         <div className="border border-slate-200 rounded-xl p-4">
           <h4 className="text-sm font-semibold text-slate-800 mb-1">Перегрупувати каталог</h4>
@@ -1128,6 +1146,8 @@ function ImportProductMasterData({ setStatus }) {
         <div className="text-sm mt-4 p-2 bg-green-50 border border-green-200 rounded">
           ✅ Імпортовано записів: <b>{count}</b>
         </div>
+      )}
+      </>
       )}
     </Section>
   );
