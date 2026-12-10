@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   collection, deleteDoc, doc, documentId, getDocs, limit, orderBy, query, startAfter, where,
 } from "firebase/firestore";
@@ -28,7 +28,7 @@ function toRow(docSnap) {
     brand: String(data.brand || ""),
     id: String(data.id || ""),
     correctName: String(data.correctName || ""),
-    categories: Array.isArray(data.categories) ? data.categories.join(", ") : "",
+    categories: Array.isArray(data.categories) ? data.categories.filter(Boolean) : [],
     pack: data.pack == null ? "" : String(data.pack),
     tolerances: String(data.tolerances || ""),
     toleranceTags: Array.isArray(data.toleranceTags) ? data.toleranceTags.join(", ") : "",
@@ -71,6 +71,46 @@ export default function MasterDataTable({ setStatus }) {
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState("");
   const [detailProduct, setDetailProduct] = useState(null);
+  const [categoriesList, setCategoriesList] = useState([]);
+
+  useEffect(() => {
+    if (!appId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const snap = await getDocs(collection(db, `/artifacts/${appId}/public/meta/categories`));
+        if (cancelled) return;
+        setCategoriesList(
+          snap.docs
+            .map((item) => ({ id: item.id, ...item.data(), name: item.data().name || item.id }))
+            .sort(
+              (a, b) =>
+                (a.order || 0) - (b.order || 0) ||
+                String(a.name || "").localeCompare(String(b.name || ""), "uk")
+            )
+        );
+      } catch (error) {
+        console.error("Категорії для таблиці master", error);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [appId]);
+
+  const dictionaryCategoryNames = useMemo(
+    () => categoriesList.map((cat) => cat.name || cat.id).filter(Boolean),
+    [categoriesList]
+  );
+
+  const orphanCategories = (selected) =>
+    (Array.isArray(selected) ? selected : []).filter((name) => name && !dictionaryCategoryNames.includes(name));
+
+  const dictionaryCategories = (selected) =>
+    (Array.isArray(selected) ? selected : []).filter((name) => dictionaryCategoryNames.includes(name));
+
+  const categoriesKey = (value) =>
+    [...(Array.isArray(value) ? value : splitList(value))].sort().join("\0");
 
   const load = useCallback(async (text, pageCursor) => {
     if (!appId) return;
@@ -148,8 +188,9 @@ export default function MasterDataTable({ setStatus }) {
   const dirty = (row) => {
     const draft = drafts[row.masterDocId];
     if (!draft) return false;
-    return ["correctName", "categories", "pack", "toleranceTags", "viscosityTags"]
-      .some((field) => draft[field] !== row[field]);
+    if (draft.correctName !== row.correctName) return true;
+    if (categoriesKey(draft.categories) !== categoriesKey(row.categories)) return true;
+    return ["pack", "toleranceTags", "viscosityTags"].some((field) => draft[field] !== row[field]);
   };
 
   const saveRow = async (row) => {
@@ -168,7 +209,7 @@ export default function MasterDataTable({ setStatus }) {
         brand: row.brand,
         id: row.id,
         correctName: draft.correctName,
-        categories: splitList(draft.categories),
+        categories: Array.isArray(draft.categories) ? draft.categories : splitList(draft.categories),
         pack: draft.pack,
         tolerances: row.tolerances,
         toleranceTags: splitList(draft.toleranceTags),
@@ -240,6 +281,7 @@ export default function MasterDataTable({ setStatus }) {
   };
 
   const cell = "w-full min-w-[8rem] rounded border border-slate-200 px-2 py-1 text-xs";
+  const nameCell = "w-full min-w-[12rem] max-w-[22rem] rounded border border-slate-200 px-2 py-1 text-xs resize-y whitespace-pre-wrap leading-snug";
 
   return (
     <div>
@@ -262,9 +304,14 @@ export default function MasterDataTable({ setStatus }) {
         <table className="min-w-full text-left text-xs">
           <thead className="bg-slate-50 text-slate-600">
             <tr>
-              {["Бренд", "Артикул", "Назва", "Категорії", "Фасування", "Допуски", "В'язкість", ""].map((title) => (
-                <th key={title || "actions"} className="px-2 py-2 font-semibold whitespace-nowrap">{title}</th>
-              ))}
+              <th className="px-2 py-2 font-semibold whitespace-nowrap">Бренд</th>
+              <th className="px-2 py-2 font-semibold whitespace-nowrap">Артикул</th>
+              <th className="px-2 py-2 font-semibold min-w-[12rem]">Назва</th>
+              <th className="px-2 py-2 font-semibold min-w-[9rem]">Категорії</th>
+              <th className="px-2 py-2 font-semibold w-14 text-center">Фас.</th>
+              <th className="px-2 py-2 font-semibold min-w-[10rem]">Допуски</th>
+              <th className="px-2 py-2 font-semibold min-w-[8rem]">В&apos;язкість</th>
+              <th className="px-2 py-2 font-semibold" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -275,14 +322,60 @@ export default function MasterDataTable({ setStatus }) {
                 <tr key={row.masterDocId} className="align-top">
                   <td className="px-2 py-2 whitespace-nowrap text-slate-700">{row.brand}</td>
                   <td className="px-2 py-2 whitespace-nowrap font-mono text-slate-700">{row.id}</td>
-                  <td className="px-2 py-2">
-                    <input className={cell} value={draft.correctName} disabled={locked} onChange={(event) => patchDraft(row.masterDocId, "correctName", event.target.value)} />
+                  <td className="px-2 py-2 min-w-[12rem] max-w-[22rem]">
+                    <textarea
+                      rows={2}
+                      className={nameCell}
+                      value={draft.correctName}
+                      disabled={locked}
+                      onChange={(event) => patchDraft(row.masterDocId, "correctName", event.target.value)}
+                    />
                   </td>
-                  <td className="px-2 py-2">
-                    <input className={cell} value={draft.categories} disabled={locked} onChange={(event) => patchDraft(row.masterDocId, "categories", event.target.value)} />
+                  <td className="px-2 py-2 min-w-[9rem] max-w-[11rem]">
+                    {orphanCategories(draft.categories).length > 0 ? (
+                      <div className="mb-1 flex flex-wrap gap-1">
+                        {orphanCategories(draft.categories).map((name) => (
+                          <button
+                            key={name}
+                            type="button"
+                            title="Прибрати поза довідником"
+                            disabled={locked}
+                            className="rounded bg-orange-100 px-1 py-0.5 text-[10px] text-orange-900 disabled:opacity-40"
+                            onClick={() => patchDraft(
+                              row.masterDocId,
+                              "categories",
+                              dictionaryCategories(draft.categories)
+                            )}
+                          >
+                            {name} ×
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
+                    <select
+                      multiple
+                      size={4}
+                      className="w-full max-w-[11rem] rounded border border-slate-200 px-1 py-1 text-[11px] leading-tight"
+                      value={dictionaryCategories(draft.categories)}
+                      disabled={locked || dictionaryCategoryNames.length === 0}
+                      title="Ctrl або Cmd + клік — кілька категорій"
+                      onChange={(event) => {
+                        const picked = Array.from(event.target.selectedOptions, (option) => option.value);
+                        patchDraft(row.masterDocId, "categories", [...orphanCategories(draft.categories), ...picked]);
+                      }}
+                    >
+                      {dictionaryCategoryNames.map((name) => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                    </select>
                   </td>
-                  <td className="px-2 py-2">
-                    <input className={`${cell} min-w-[4rem] w-20`} value={draft.pack} disabled={locked} onChange={(event) => patchDraft(row.masterDocId, "pack", event.target.value)} />
+                  <td className="px-2 py-2 w-14">
+                    <input
+                      className="w-12 max-w-[3rem] rounded border border-slate-200 px-1 py-1 text-xs text-center"
+                      value={draft.pack}
+                      disabled={locked}
+                      onChange={(event) => patchDraft(row.masterDocId, "pack", event.target.value)}
+                    />
                   </td>
                   <td className="px-2 py-2">
                     <input className={`${cell} min-w-[12rem]`} value={draft.toleranceTags} disabled={locked} onChange={(event) => patchDraft(row.masterDocId, "toleranceTags", event.target.value)} />
