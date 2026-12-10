@@ -2,6 +2,8 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 
+const { normKey, brandCacheDocId, buildBrandCacheRows } = require("./brandMergeCore");
+
 const db = getFirestore();
 const APP_ID = process.env.APP_ID || "embryo-project";
 const REGION = process.env.FUNCTION_REGION || "europe-central2";
@@ -70,8 +72,8 @@ async function rebuildBrandsCacheInternal() {
   const products = db.collection(`/artifacts/${APP_ID}/public/data/products`);
   const brandsCol = db.collection(`/artifacts/${APP_ID}/public/meta/brands`);
 
-  // Збираємо унікальні варіанти брендів
-  const variants = new Map(); // key: lcBrand -> Set(variants)
+  // Рахуємо варіанти брендів з кількістю товарів
+  const variantCounts = new Map();
   let lastDoc = null;
   const PAGE = 1000;
 
@@ -84,14 +86,21 @@ async function rebuildBrandsCacheInternal() {
     snap.docs.forEach((d) => {
       const b = (d.get("brand") || "").toString().replace(/\s{2,}/g, " ").trim();
       if (!b) return;
-      const key = b.toLowerCase();
-      if (!variants.has(key)) variants.set(key, new Set());
-      variants.get(key).add(b);
+      variantCounts.set(b, (variantCounts.get(b) || 0) + 1);
     });
 
     lastDoc = snap.docs[snap.docs.length - 1];
     if (snap.size < PAGE) break;
   }
+
+  const synonyms = new Map();
+  const synSnap = await db.collection(`/artifacts/${APP_ID}/public/data/brandSynonyms`).get();
+  synSnap.docs.forEach((d) => {
+    const key = normKey(d.get("old"));
+    const canonical = String(d.get("canonical") || "").trim();
+    if (key && canonical) synonyms.set(key, canonical);
+  });
+  const rows = buildBrandCacheRows(variantCounts, synonyms);
 
   // Очищаємо існуючу колекцію brands
   while (true) {
@@ -106,15 +115,11 @@ async function rebuildBrandsCacheInternal() {
   let batch = db.batch();
   let ops = 0;
   let written = 0;
-  for (const [lc, setVar] of variants.entries()) {
-    const arr = Array.from(setVar.values()).sort();
-    const canonical = arr[0];
-    // Санитизуємо document ID: / . # $ [ ] -> - (Firestore не дозволяє ці символи в document ID)
-    const safeDocId = lc.replace(/\//g, "-").replace(/[.#$\[\]]/g, "-").replace(/-+/g, "-").slice(0, 150);
-    const docRef = brandsCol.doc(safeDocId);
+  for (const row of rows) {
+    const docRef = brandsCol.doc(brandCacheDocId(row.name));
     batch.set(
       docRef,
-      { name: canonical, canonical, variants: arr, updatedAt: FieldValue.serverTimestamp() },
+      { ...row, updatedAt: FieldValue.serverTimestamp() },
       { merge: true }
     );
     ops++; written++;

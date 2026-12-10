@@ -2075,6 +2075,10 @@ exports.rebuildBrandsCache = require("./maintenance").rebuildBrandsCache;
 exports.findBrandDuplicates= require("./maintenance").findBrandDuplicates;
 exports.deleteAllSettlements = require("./maintenance").deleteAllSettlements;
 exports.weeklyRebuildBrandsCache = require("./maintenance").weeklyRebuildBrandsCache;
+exports.mergeBrands = require("./brandMerge").mergeBrands;
+exports.undoBrandMerge = require("./brandMerge").undoBrandMerge;
+exports.removeBrandSynonyms = require("./brandMerge").removeBrandSynonyms;
+exports.pruneBrandSynonymsFromCache = require("./brandMerge").pruneBrandSynonymsFromCache;
 
 // Compose other modules (auth / suppliers / ukrsklad / settlements)
 try { Object.assign(exports, require("./auth")); } catch (e) { logger.warn("auth module not found", String(e)); }
