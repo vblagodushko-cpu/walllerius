@@ -47,7 +47,7 @@ export default function StockSearchPanel({ index, loading, error, onReload, resu
           </button>
         </div>
         <p className="mb-2 px-1 text-[11px] leading-snug text-stone-400">
-          {picked ? `Вибрано брендів: ${picked}` : 'Можна кілька брендів'}. Інші параметри у рядку над товарами.
+          {picked ? `Вибрано брендів: ${picked}` : 'Можна кілька брендів'}. Інші параметри у рядку фільтрів угорі.
         </p>
         <BrandFacet key={resetNonce} result={result} selection={selection} onPatch={patch} listClassName="min-h-0 flex-1" availableFirst />
       </div>

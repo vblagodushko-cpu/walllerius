@@ -1,4 +1,4 @@
-// Рядок фільтрів над результатами (лише десктоп): пошук по параметрах по всьому складу з майстер-картками.
+// Параметри підбору (лише десктоп): кнопки з випадними вікнами стають у рядок фільтрів, вибране показується окремим рядком.
 import React, { useEffect, useRef, useState } from 'react';
 import { stockSearchChips } from '../utils/catalogSearch.js';
 import {
@@ -24,8 +24,8 @@ function facetEmpty(result, id) {
   return !result[id]?.length;
 }
 
-export default function ParamFilterBar({
-  index, loading, error, onReload, onEnsureIndex, result, selection, onChange, visibility, active, onShowResults,
+export default function ParamFilterControls({
+  index, loading, error, onReload, onEnsureIndex, result, selection, onChange, visibility,
 }) {
   const [openId, setOpenId] = useState('');
   const rootRef = useRef(null);
@@ -59,13 +59,10 @@ export default function ParamFilterBar({
     return <ToleranceFacet result={result} selection={selection} onPatch={patch} />;
   };
 
-  const chips = stockSearchChips(selection);
   const hint = `Шукає по всьому складу серед товарів з майстер-карткою. Бренди вибираються зліва. ${scopeLabel(visibility)}${index?.builtAt ? `. Дані ${builtAtLabel(index.builtAt)}` : ''}.`;
 
   return (
-    <div ref={rootRef} className="mb-3 rounded-2xl border border-stone-200 bg-white px-3 py-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="mr-1 text-sm font-semibold text-stone-900" title={hint}>Підбір по параметрах</span>
+    <div ref={rootRef} className="contents" title={hint}>
         {FACETS.map((facet) => {
           const count = facetSelected(selection, facet.id);
           const open = openId === facet.id;
@@ -139,41 +136,44 @@ export default function ParamFilterBar({
             </div>
           );
         })}
-        {chips.map((chip) => (
+    </div>
+  );
+}
+
+export function ParamSelectionRow({ index, result, selection, onChange, active, onShowResults }) {
+  const chips = stockSearchChips(selection);
+  if (!chips.length) return null;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-stone-100 pt-2">
+      {chips.map((chip) => (
+        <button
+          key={chip.key}
+          type="button"
+          onClick={() => onChange((current) => ({ ...current, ...chip.patch }))}
+          className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-sm text-indigo-800 hover:bg-indigo-100"
+        >
+          {chip.label}
+          <span aria-hidden="true">×</span>
+          <span className="sr-only">прибрати</span>
+        </button>
+      ))}
+      <div className="ml-auto flex items-center gap-3">
+        {!active && index ? (
           <button
-            key={chip.key}
             type="button"
-            onClick={() => onChange((current) => ({ ...current, ...chip.patch }))}
-            className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-1 text-sm text-indigo-800 hover:bg-indigo-100"
+            className="rounded-xl bg-indigo-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-800"
+            onClick={onShowResults}
           >
-            {chip.label}
-            <span aria-hidden="true">×</span>
-            <span className="sr-only">прибрати</span>
+            Показати · {result?.total ?? 0}
           </button>
-        ))}
-        {chips.length ? (
-          <div className="ml-auto flex items-center gap-3">
-            {!active && index ? (
-              <button
-                type="button"
-                className="rounded-xl bg-indigo-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-800"
-                onClick={onShowResults}
-              >
-                Показати · {result?.total ?? 0}
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="text-sm text-stone-500 hover:text-stone-800"
-              onClick={() => {
-                setOpenId('');
-                onChange(() => ({ ...EMPTY_SELECTION }));
-              }}
-            >
-              Скинути
-            </button>
-          </div>
         ) : null}
+        <button
+          type="button"
+          className="text-sm text-stone-500 hover:text-stone-800"
+          onClick={() => onChange(() => ({ ...EMPTY_SELECTION }))}
+        >
+          Скинути
+        </button>
       </div>
     </div>
   );

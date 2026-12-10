@@ -12,7 +12,7 @@ import SettlementsPage from '../SettlementsPage.jsx';
 import useDebouncedValue from '../admin/hooks/useDebouncedValue.js';
 import { FEATURED_GROUP_ID, usePortalSession } from './usePortalSession.js';
 import CatalogSidebar from './CatalogSidebar.jsx';
-import ParamFilterBar from './ParamFilterBar.jsx';
+import ParamFilterControls, { ParamSelectionRow } from './ParamFilterBar.jsx';
 import useIsDesktop from './useIsDesktop.js';
 import MasterSearchBox from './MasterSearchBox.jsx';
 import CartSheet from './CartSheet.jsx';
@@ -355,7 +355,8 @@ export default function PortalNextApp() {
         {view === 'products' ? (
           <>
             <PortalNewsNotice onOpenProfile={() => setView('profile')} />
-            <div className="mb-3 flex flex-wrap items-center gap-3 rounded-2xl border border-stone-200 bg-white px-3 py-2">
+            <div className="mb-3 rounded-2xl border border-stone-200 bg-white px-3 py-2">
+            <div className="flex flex-wrap items-center gap-3">
               <button type="button" className="rounded-xl bg-stone-900 px-3 py-1.5 text-sm text-white md:hidden" onClick={() => setCatalogOpen(true)}>Каталог</button>
               {isDesktop ? (
                 <div className="inline-flex rounded-xl bg-stone-100 p-1" role="tablist" aria-label="Розділ каталогу">
@@ -388,7 +389,19 @@ export default function PortalNextApp() {
                   ))}
                 </select>
               ) : null}
-              {isDesktop && section === 'search' ? null : (
+              {isDesktop && section === 'search' ? (
+                <ParamFilterControls
+                  index={session.catalogIndex}
+                  loading={session.catalogIndexLoading}
+                  error={session.catalogIndexError}
+                  onReload={session.reloadCatalogIndex}
+                  onEnsureIndex={session.ensureCatalogIndex}
+                  result={stockResult}
+                  selection={stockSelection}
+                  onChange={setStockSelection}
+                  visibility={{ inStockOnly: session.showOnlyInStock, withPartners: session.showOnlyPartners }}
+                />
+              ) : (
                 <PortalListFilter
                   value={listQuery}
                   onChange={setListQuery}
@@ -402,6 +415,17 @@ export default function PortalNextApp() {
                   onChange={setCatalogFilters}
                 />
               )}
+            </div>
+            {isDesktop && section === 'search' ? (
+              <ParamSelectionRow
+                index={session.catalogIndex}
+                result={stockResult}
+                selection={stockSelection}
+                onChange={setStockSelection}
+                active={stockMode}
+                onShowResults={showParamResults}
+              />
+            ) : null}
             </div>
             <div className="md:grid md:grid-cols-[clamp(15rem,19vw,19rem)_minmax(0,1fr)] md:gap-4">
               <aside className={`fixed inset-y-0 left-0 z-40 flex w-[min(90vw,20rem)] bg-stone-100 p-3 shadow-xl transition-transform md:static md:z-auto md:flex md:min-w-0 md:max-h-[calc(100vh-8rem)] md:w-auto md:translate-x-0 md:bg-transparent md:p-0 md:shadow-none ${catalogOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'}`}>
@@ -441,21 +465,6 @@ export default function PortalNextApp() {
               </aside>
               {catalogOpen ? <button type="button" className="fixed inset-0 z-30 bg-stone-900/40 md:hidden" aria-label="Закрити каталог" onClick={() => setCatalogOpen(false)} /> : null}
               <section className="min-w-0">
-                {isDesktop && section === 'search' ? (
-                  <ParamFilterBar
-                    index={session.catalogIndex}
-                    loading={session.catalogIndexLoading}
-                    error={session.catalogIndexError}
-                    onReload={session.reloadCatalogIndex}
-                    onEnsureIndex={session.ensureCatalogIndex}
-                    result={stockResult}
-                    selection={stockSelection}
-                    onChange={setStockSelection}
-                    visibility={{ inStockOnly: session.showOnlyInStock, withPartners: session.showOnlyPartners }}
-                    active={stockMode}
-                    onShowResults={showParamResults}
-                  />
-                ) : null}
                 {catalogTitle || session.selectedBrand || session.selectedGroup || session.isArticleSearchActive ? (
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <h1 className="text-lg font-semibold">{catalogTitle}</h1>
