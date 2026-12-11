@@ -16,7 +16,7 @@ function formatDate(value) {
   return y && m && d ? `${d}.${m}.${y}` : '';
 }
 
-export default function OrdersView({ session, onRepeat, focusOrderId }) {
+export default function OrdersView({ session, focusOrderId }) {
   const { orders, hasMoreOrders, fetchOrdersInRange } = session;
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -209,7 +209,6 @@ export default function OrdersView({ session, onRepeat, focusOrderId }) {
               hasMore={false}
               selectedCurrency={session.selectedCurrency}
               uahRate={session.uahRate}
-              onRepeat={onRepeat}
               focusOrderId={focusOrderId}
               title="Результати пошуку"
               emptyText="Нічого не знайдено. Змініть період або слова пошуку."
@@ -225,7 +224,6 @@ export default function OrdersView({ session, onRepeat, focusOrderId }) {
             isFetchingMore={session.isLoadingMoreOrders}
             selectedCurrency={session.selectedCurrency}
             uahRate={session.uahRate}
-            onRepeat={onRepeat}
             focusOrderId={focusOrderId}
           />
         )}

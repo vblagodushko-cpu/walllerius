@@ -93,7 +93,6 @@ export default function PortalNextApp() {
   const [ledgerNonce, setLedgerNonce] = useState(0);
   const [listQuery, setListQuery] = useState('');
   const [catalogFilters, setCatalogFilters] = useState({ packBucket: '', viscosityTag: '', toleranceTag: '' });
-  const [repeating, setRepeating] = useState(false);
   const [stockSelection, setStockSelection] = useState(EMPTY_STOCK_SEARCH);
   const isDesktop = useIsDesktop();
   const debouncedListQuery = useDebouncedValue(listQuery, 400);
@@ -241,21 +240,6 @@ export default function PortalNextApp() {
         : 'Замовлення відправлено.',
     });
     return result;
-  };
-
-  const onRepeat = async (order) => {
-    if (repeating) return;
-    setRepeating(true);
-    try {
-      const stats = await session.repeatOrder(order);
-      setCartOpen(true);
-      const bits = [`У кошик додано ${stats.added}`];
-      if (stats.skipped) bits.push(`пропущено ${stats.skipped}`);
-      if (stats.stalePrice) bits.push(`без свіжої ціни ${stats.stalePrice}`);
-      showToast(bits.join(', '));
-    } finally {
-      setRepeating(false);
-    }
   };
 
   const runArticleSearch = async (article) => {
@@ -653,7 +637,7 @@ export default function PortalNextApp() {
         ) : null}
 
         {view === 'orders' ? (
-          <OrdersView session={session} onRepeat={onRepeat} focusOrderId={focusOrderId} />
+          <OrdersView session={session} focusOrderId={focusOrderId} />
         ) : null}
 
         {view === 'settlements' ? (
