@@ -66,7 +66,15 @@ export default function CatalogSidebar({
                   className={`flex w-full items-center justify-between gap-2 px-3 py-3 text-left text-sm font-medium md:py-2 ${isSelected ? 'bg-indigo-50 text-indigo-800' : 'hover:bg-stone-50'}`}
                   onClick={() => onOpenGroup(group)}
                 >
-                  <span className="truncate">{group.name || group.id}</span>
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span className="truncate">{group.name || group.id}</span>
+                    {group.badge ? (
+                      <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold leading-none text-white ${
+                        group.badgeColor === 'green' ? 'bg-green-500' :
+                        group.badgeColor === 'orange' ? 'bg-orange-500' : 'bg-red-500'
+                      }`}>{group.badge}</span>
+                    ) : null}
+                  </span>
                   {groupType === 'preset' && group.brands && group.brands.length > 1 ? (
                     <span className="text-[10px] text-stone-400">{isExpanded ? '▲' : '▼'}</span>
                   ) : null}
