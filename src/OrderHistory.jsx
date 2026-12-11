@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 
 const OrderHistory = ({
-  orders, onFetchMore, hasMore, isFetchingMore, selectedCurrency = 'EUR', uahRate = null, onRepeat = null, focusOrderId = null,
+  orders, onFetchMore, hasMore, isFetchingMore, selectedCurrency = 'EUR', uahRate = null, focusOrderId = null,
   title = 'Історія замовлень', emptyText = 'У вас ще немає жодного замовлення.', orderExtra = null, highlightItem = null,
 }) => {
   const [expandedOrderId, setExpandedOrderId] = useState(null);
@@ -76,15 +76,6 @@ const OrderHistory = ({
                     <span className="font-bold text-xl text-indigo-600">
                       {orderTotal.toFixed(2)} {currencySymbol}
                     </span>
-                    {onRepeat ? (
-                      <button
-                        type="button"
-                        className="px-3 py-1 text-xs font-semibold rounded-full bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-                        onClick={(e) => { e.stopPropagation(); onRepeat(order); }}
-                      >
-                        Повторити
-                      </button>
-                    ) : null}
                     <svg 
                       xmlns="http://www.w3.org/2000/svg" 
                       className={`h-5 w-5 text-gray-500 transform transition-transform ${expandedOrderId === order.id ? 'rotate-180' : ''}`} 

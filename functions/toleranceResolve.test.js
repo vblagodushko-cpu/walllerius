@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { toleranceTagsForQuery, canonicalFromAlias, choicesFor, sortChoices, BRAND_ORDER, categoryKind, profileCategory } = require("./shared/toleranceResolve.cjs");
-const { normalizeToleranceTags } = require("./shared/tolerances.js");
+const { normalizeToleranceTags, parseToleranceTags, tolerancePromptCatalog } = require("./shared/tolerances.js");
 const { matchMasterPhrase } = require("./articleKey");
 
 test("номер тари VAG зводиться до тега групи", () => {
@@ -111,6 +111,20 @@ test("пошук майстра знаходить оливу за номеро�
   assert.deepEqual(matchMasterPhrase(cards, "g052182a2").hits.map((item) => item.id), ["FFL-2"]);
   assert.deepEqual(matchMasterPhrase(cards, "fuchs G 052 182 A2").hits.map((item) => item.id), ["FFL-2"]);
   assert.deepEqual(matchMasterPhrase(cards, "castrol G 052 182").hits.map((item) => item.id), []);
+});
+
+test("каталог для AI містить нові допуски і парсер їх читає", () => {
+  const catalog = tolerancePromptCatalog();
+  ["CHRYSLER", "PSA", "VOLVO", "TOYOTA", "HYUNDAI", "NISSAN", "HONDA", "AISIN", "ALLISON", "VOITH", "ASTM", "NLGI", "G12+", "G12++", "ATF+4"].forEach((token) => {
+    assert.ok(catalog.includes(token), token);
+  });
+  assert.deepEqual(parseToleranceTags("CHRYSLER ATF+4, VW G12+, NLGI 2, ASTM D3306, TOYOTA ATF-WS").sort(), [
+    "ASTM:D3306",
+    "CHRYSLER:ATF+4",
+    "NLGI:2",
+    "TOYOTA:ATF-WS",
+    "VW:G12+",
+  ]);
 });
 
 test("категорії з бази зводяться до профілю допусків", () => {
