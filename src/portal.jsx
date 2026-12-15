@@ -1437,7 +1437,7 @@ function PortalApp() {
               rel="noopener noreferrer"
               className="hidden whitespace-nowrap rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50 md:inline-flex"
             >
-              Підбір оливи
+              Сайт підбору оливи
             </a>
             <div className="flex items-center gap-2">
               {currencySwitch}
@@ -1485,7 +1485,7 @@ function PortalApp() {
                 Сайт запчастин
               </a>
               <a href="https://www.fuchs.com/ua/uk/pidbir-olivi/" target="_blank" rel="noopener noreferrer" className="block rounded-xl px-3 py-3 text-sm font-medium text-indigo-700 hover:bg-indigo-50" onClick={() => setMobileMenuOpen(false)}>
-                Підбір оливи
+                Сайт підбору оливи
               </a>
               <button
                 type="button"

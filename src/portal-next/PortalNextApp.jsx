@@ -423,7 +423,7 @@ export default function PortalNextApp() {
               rel="noopener noreferrer"
               className="hidden whitespace-nowrap rounded-lg md:inline-block border border-indigo-200 bg-white px-2.5 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50"
             >
-              Підбір оливи
+              Сайт підбору оливи
             </a>
             <div className="flex items-center gap-2">
               <div className="hidden md:flex">{currencySwitch}</div>
