@@ -26,6 +26,7 @@ import {
 import { httpsCallable } from "firebase/functions";
 import { fetchProductsByBrandNames } from "../../utils/brandQuery.js";
 import { productMatchesListQuery } from "../../utils/articleMatch.js";
+import MasterSearchBox from "../../portal-next/MasterSearchBox.jsx";
 import { db, functions } from "../../firebase-config";
 import Tabs from "../components/Tabs.jsx";
 import CatalogTilePhoto from "../../components/CatalogTilePhoto.jsx";
@@ -150,9 +151,15 @@ export default function ProductsPage() {
   const [selectedBrand, setSelectedBrand] = useState(""); // ID бренду з кешу
   const [brandSearch, setBrandSearch] = useState(""); // Пошук по назві бренду
   const [listQuery, setListQuery] = useState("");
+  const [smartQuery, setSmartQuery] = useState("");
   const [showOnlyInStock, setShowOnlyInStock] = useState(false);
-  const [showOnlyPartners, setShowOnlyPartners] = useState(false);
-  const [selectedSupplier, setSelectedSupplier] = useState("all");
+  const [showOnlyPartners, setShowOnlyPartnersState] = useState(() => localStorage.getItem("adminShowOnlyPartners") === "true");
+  const setShowOnlyPartners = (value) => {
+    setShowOnlyPartnersState(value);
+    localStorage.setItem("adminShowOnlyPartners", String(value));
+  };
+  const [pickedSuppliers, setPickedSuppliers] = useState(() => new Set());
+  const [supplierPickerOpen, setSupplierPickerOpen] = useState(false);
   const [priceType, setPriceType] = useState(PRICE_TYPE_INCOMING); // Цінова політика (за замовчуванням — оцінка вхідної)
   const [selectedCurrency, setSelectedCurrency] = useState(() => localStorage.getItem('adminSelectedCurrency') || 'EUR'); // Валюта відображення
   const [uahRate, setUahRate] = useState(null); // Курс UAH до EUR
@@ -1515,21 +1522,6 @@ export default function ProductsPage() {
     setLoading(true);
     try {
       // Якщо є артикул - використовуємо Cloud Function (як на порталі, з підтримкою синонімів)
-      const queryText = listQuery.trim();
-      if (queryText && !selectedBrand && !selectedGroup) {
-        const call = httpsCallable(functions, 'searchProductsByArticle');
-        const { data } = await call({ article: queryText });
-        
-        if (data.ok) {
-          setProducts(data.products || []);
-        } else {
-          console.error("Помилка пошуку по артикулу:", data.error);
-          setProducts([]);
-        }
-        setLoading(false);
-        return;
-      }
-      
       if (selectedGroup) {
         await loadProductsByGroup(selectedGroup);
         return;
@@ -1574,15 +1566,33 @@ export default function ProductsPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedBrand, selectedGroup, listQuery, brandsList, loadProductsByGroup]);
+  }, [selectedBrand, selectedGroup, brandsList, loadProductsByGroup]);
 
-  // Автоматичний пошук при виборі бренда (якщо артикул порожній)
-  useEffect(() => {
-    // Якщо вибрано бренд і артикул порожній - виконуємо пошук автоматично
-    if (selectedBrand && !listQuery.trim()) {
-      handleSearch();
+  const runSmartSearch = useCallback(async (article) => {
+    const queryText = String(article ?? smartQuery).trim();
+    if (!queryText) return;
+    setActiveTab("catalog");
+    setSelectedBrand("");
+    setSelectedGroup(null);
+    setExpandedGroup(null);
+    setSmartQuery(queryText);
+    setLoading(true);
+    try {
+      const call = httpsCallable(functions, "searchProductsByArticle");
+      const { data } = await call({ article: queryText });
+      setProducts(data?.ok ? (data.products || []) : []);
+      if (!data?.ok) console.error("Помилка пошуку по артикулу:", data?.error);
+    } catch (e) {
+      console.error("Помилка пошуку товарів", e);
+      setProducts([]);
+    } finally {
+      setLoading(false);
     }
-  }, [selectedBrand, listQuery, handleSearch]);
+  }, [smartQuery]);
+
+  useEffect(() => {
+    if (selectedBrand) handleSearch();
+  }, [selectedBrand, handleSearch]);
 
   // Обробка offers[] та клієнтська фільтрація по постачальнику
   useEffect(() => {
@@ -1601,8 +1611,8 @@ export default function ProductsPage() {
 
       let filteredOffers = product.offers.filter((offer) => {
         if (showOnlyInStock && !(Number(offer.stock) > 0)) return false;
-        if (selectedSupplier !== "all") return offer.supplier === selectedSupplier;
         if (!showOnlyPartners && offer.supplier !== "Мій склад") return false;
+        if (pickedSuppliers.size && !pickedSuppliers.has(offer.supplier)) return false;
         return true;
       });
       
@@ -1649,7 +1659,7 @@ export default function ProductsPage() {
     }
     
     setDisplayRows(rows);
-  }, [products, selectedSupplier, listQuery, showOnlyInStock, showOnlyPartners, getPrice, selectedClient, clientPricingRules, calculatePriceWithRules]);
+  }, [products, pickedSuppliers, listQuery, showOnlyInStock, showOnlyPartners, getPrice, selectedClient, clientPricingRules, calculatePriceWithRules]);
 
   // Очищення фільтрів
   const handleClear = () => {
@@ -1658,7 +1668,8 @@ export default function ProductsPage() {
     setExpandedGroup(null);
     setBrandSearch("");
     setListQuery("");
-    setSelectedSupplier("all");
+    setSmartQuery("");
+    setPickedSuppliers(new Set());
     setProducts([]);
     setDisplayRows([]);
     setSelectedClient(null);
@@ -1806,9 +1817,20 @@ export default function ProductsPage() {
   
   return (
     <div className="bg-white rounded-2xl shadow p-3 sm:p-4">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-4">
+      <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center">
         <h2 className="text-xl font-semibold">Товари</h2>
         <Tabs items={tabsItems} value={activeTab} onChange={setActiveTab} />
+        <div className="min-w-[16rem] flex-1">
+          <MasterSearchBox
+            value={smartQuery}
+            onChange={setSmartQuery}
+            onSearch={() => runSmartSearch()}
+            onPick={(item) => runSmartSearch(item.id)}
+            searching={loading}
+            showReset={Boolean(smartQuery)}
+            onReset={() => setSmartQuery("")}
+          />
+        </div>
       </div>
       
       {/* Статус повідомлення */}
@@ -2335,30 +2357,69 @@ export default function ProductsPage() {
                 <span className="relative h-6 w-11 rounded-full bg-stone-300 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:bg-indigo-700 peer-checked:after:translate-x-5" />
                 Партнери
               </label>
+              <div className="relative">
+                <button
+                  type="button"
+                  aria-label="Обрати постачальників"
+                  title="Обрати постачальників"
+                  className={`grid h-9 w-9 place-items-center rounded-xl border ${pickedSuppliers.size ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-stone-200 bg-white text-stone-600"}`}
+                  onClick={() => setSupplierPickerOpen((open) => !open)}
+                >
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
+                    <circle cx="9" cy="8" r="2.2" />
+                    <circle cx="16" cy="9" r="1.8" />
+                    <path d="M4.5 18c.6-2.4 2.4-3.6 4.5-3.6s3.9 1.2 4.5 3.6" />
+                    <path d="M14 14.6c1.3-.4 2.6-.2 3.6.5 1 .7 1.6 1.7 1.9 2.9" />
+                  </svg>
+                </button>
+                {supplierPickerOpen ? (
+                  <div className="absolute left-0 z-20 mt-1 w-64 rounded-xl border border-stone-200 bg-white p-2 shadow-lg">
+                    <div className="mb-1 flex items-center justify-between px-1">
+                      <span className="text-xs font-medium text-slate-600">Постачальники</span>
+                      <button type="button" className="text-xs text-indigo-700" onClick={() => setPickedSuppliers(new Set())}>Усі</button>
+                    </div>
+                    <div className="max-h-64 space-y-1 overflow-auto">
+                      {suppliersList.map((name) => (
+                        <label key={name} className="flex items-center gap-2 rounded-lg px-2 py-1 text-sm hover:bg-stone-50">
+                          <input
+                            type="checkbox"
+                            checked={pickedSuppliers.has(name)}
+                            onChange={() => {
+                              setPickedSuppliers((prev) => {
+                                const next = new Set(prev);
+                                if (next.has(name)) next.delete(name);
+                                else next.add(name);
+                                return next;
+                              });
+                            }}
+                          />
+                          <span>{name}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <p className="px-1 pt-1 text-[11px] text-slate-500">Галочки діють до оновлення сторінки. Порожній список показує всіх, кого дозволяє тумблер.</p>
+                  </div>
+                ) : null}
+              </div>
               <input
                 className="min-w-[12rem] flex-1 rounded-xl border border-stone-200 px-3 py-1.5 text-sm"
-                placeholder="Артикул або назва"
+                placeholder="Фільтр списку: назва, артикул, вʼязкість"
                 value={listQuery}
                 onChange={(e) => setListQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleSearch();
-                }}
               />
-              <button
-                className="rounded-xl bg-indigo-600 px-4 py-1.5 text-sm text-white hover:bg-indigo-700 disabled:opacity-60"
-                onClick={handleSearch}
-                disabled={loading}
-              >
-                {loading ? "Завантаження…" : "Знайти"}
-              </button>
-              <button
-                className="rounded-xl bg-slate-100 px-3 py-1.5 text-sm hover:bg-slate-200 disabled:opacity-60"
-                onClick={handleClear}
-                disabled={loading}
-              >
-                Очистити
-              </button>
             <div className="ml-auto flex items-center gap-2">
+              <div className="flex rounded-xl bg-stone-100 p-1 text-sm">
+                {["EUR", "UAH"].map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => setSelectedCurrency(code)}
+                    className={`rounded-lg px-3 py-1 ${selectedCurrency === code ? "bg-white font-medium text-indigo-700 shadow-sm" : "text-stone-600"}`}
+                  >
+                    {code}
+                  </button>
+                ))}
+              </div>
               <div className="inline-flex rounded-lg border border-gray-200 p-0.5 bg-gray-50">
                 <button
                   type="button"
@@ -2440,19 +2501,6 @@ export default function ProductsPage() {
                 </div>
               )}
               <label className="min-w-[10rem] text-xs font-medium text-slate-600">
-                Постачальник
-                <select
-                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-sm font-normal text-slate-900"
-                  value={selectedSupplier}
-                  onChange={(e) => setSelectedSupplier(e.target.value)}
-                >
-                  <option value="all">Усі</option>
-                  {suppliersList.map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="min-w-[10rem] text-xs font-medium text-slate-600">
                 Ціна
                 <select
                   className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-sm font-normal text-slate-900"
@@ -2465,17 +2513,6 @@ export default function ProductsPage() {
                   <option value="ціна 2">Ціна 2</option>
                   <option value="ціна 3">Ціна 3</option>
                   <option value="ціна опт">Ціна опт</option>
-                </select>
-              </label>
-              <label className="min-w-[7rem] text-xs font-medium text-slate-600">
-                Валюта
-                <select
-                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-sm font-normal text-slate-900"
-                  value={selectedCurrency}
-                  onChange={(e) => setSelectedCurrency(e.target.value)}
-                >
-                  <option value="EUR">€ EUR</option>
-                  <option value="UAH">₴ UAH</option>
                 </select>
               </label>
             </div>
