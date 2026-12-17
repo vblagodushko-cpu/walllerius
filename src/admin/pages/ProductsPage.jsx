@@ -1820,7 +1820,7 @@ export default function ProductsPage() {
       <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center">
         <h2 className="text-xl font-semibold">Товари</h2>
         <Tabs items={tabsItems} value={activeTab} onChange={setActiveTab} />
-        <div className="min-w-[16rem] flex-1">
+        <div className="w-full max-w-md lg:ml-auto">
           <MasterSearchBox
             value={smartQuery}
             onChange={setSmartQuery}
@@ -2401,13 +2401,71 @@ export default function ProductsPage() {
                   </div>
                 ) : null}
               </div>
-              <input
-                className="min-w-[12rem] flex-1 rounded-xl border border-stone-200 px-3 py-1.5 text-sm"
-                placeholder="Фільтр списку: назва, артикул, вʼязкість"
-                value={listQuery}
-                onChange={(e) => setListQuery(e.target.value)}
-              />
-            <div className="ml-auto flex items-center gap-2">
+              <label className="relative min-w-[12rem] flex-1 text-xs font-medium text-slate-600">
+                Клієнт
+                <input
+                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-sm font-normal text-slate-900"
+                  placeholder="Телефон або код"
+                  value={clientSearch}
+                  onChange={(e) => setClientSearch(e.target.value)}
+                />
+                {clientSearch.trim() && clientSearchResults.length > 0 && (
+                  <div className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border bg-white shadow-lg">
+                    {clientSearchResults.map((client) => (
+                      <button
+                        key={client.id}
+                        type="button"
+                        className="w-full border-b px-3 py-2 text-left last:border-b-0 hover:bg-gray-100"
+                        onClick={() => {
+                          setSelectedClient(client);
+                          setClientSearch("");
+                          setPriceType(priceTypeFromClient(client));
+                        }}
+                      >
+                        <div className="text-sm font-medium text-slate-900">{client.name || client.id}</div>
+                        <div className="text-xs font-normal text-gray-500">
+                          {client.id} {client.phone ? `• ${client.phone}` : ""} · {PRICE_TYPE_LABELS[priceTypeFromClient(client)]}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </label>
+              {selectedClient && (
+                <div className="flex items-center gap-2 self-end rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5">
+                  <span className="text-sm font-medium text-indigo-700">
+                    {selectedClient.name || selectedClient.id}
+                  </span>
+                  <button
+                    type="button"
+                    className="text-lg font-bold leading-none text-indigo-600 hover:text-indigo-800"
+                    onClick={() => {
+                      setSelectedClient(null);
+                      setClientPricingRules(null);
+                      setPriceType(PRICE_TYPE_INCOMING);
+                    }}
+                    title="Прибрати клієнта"
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
+              <label className="min-w-[9rem] text-xs font-medium text-slate-600">
+                Ціна
+                <select
+                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-sm font-normal text-slate-900"
+                  value={priceType}
+                  onChange={(e) => setPriceType(e.target.value)}
+                >
+                  <option value={PRICE_TYPE_INCOMING}>Вхідна (оцінка)</option>
+                  <option value="роздріб">Роздріб</option>
+                  <option value="ціна 1">Ціна 1</option>
+                  <option value="ціна 2">Ціна 2</option>
+                  <option value="ціна 3">Ціна 3</option>
+                  <option value="ціна опт">Ціна опт</option>
+                </select>
+              </label>
+            <div className="ml-auto flex items-center gap-2 self-end">
               <div className="flex rounded-xl bg-stone-100 p-1 text-sm">
                 {["EUR", "UAH"].map((code) => (
                   <button
@@ -2446,76 +2504,12 @@ export default function ProductsPage() {
               </div>
             </div>
             </div>
-            <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-stone-200 bg-white px-3 py-2">
-              <label className="relative min-w-[14rem] flex-1 text-xs font-medium text-slate-600">
-                Клієнт
-                <input
-                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-sm font-normal text-slate-900"
-                  placeholder="Телефон або код"
-                  value={clientSearch}
-                  onChange={(e) => setClientSearch(e.target.value)}
-                />
-                {clientSearch.trim() && clientSearchResults.length > 0 && (
-                  <div className="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg border bg-white shadow-lg">
-                    {clientSearchResults.map((client) => (
-                      <button
-                        key={client.id}
-                        type="button"
-                        className="w-full border-b px-3 py-2 text-left last:border-b-0 hover:bg-gray-100"
-                        onClick={() => {
-                          setSelectedClient(client);
-                          setClientSearch("");
-                          setPriceType(priceTypeFromClient(client));
-                        }}
-                      >
-                        <div className="text-sm font-medium text-slate-900">{client.name || client.id}</div>
-                        <div className="text-xs font-normal text-gray-500">
-                          {client.id} {client.phone ? `• ${client.phone}` : ""} · {PRICE_TYPE_LABELS[priceTypeFromClient(client)]}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
-                {searchingClients && (
-                  <span className="absolute right-2 top-7 text-xs font-normal text-gray-400">Шукаю…</span>
-                )}
-              </label>
-              {selectedClient && (
-                <div className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5">
-                  <span className="text-sm font-medium text-indigo-700">
-                    {selectedClient.name || selectedClient.id}
-                    <span className="ml-2 text-xs font-normal">{PRICE_TYPE_LABELS[priceType] || priceType}</span>
-                  </span>
-                  <button
-                    type="button"
-                    className="text-lg font-bold text-indigo-600 hover:text-indigo-800"
-                    onClick={() => {
-                      setSelectedClient(null);
-                      setClientPricingRules(null);
-                      setPriceType(PRICE_TYPE_INCOMING);
-                    }}
-                    title="Прибрати клієнта"
-                  >
-                    ×
-                  </button>
-                </div>
-              )}
-              <label className="min-w-[10rem] text-xs font-medium text-slate-600">
-                Ціна
-                <select
-                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-sm font-normal text-slate-900"
-                  value={priceType}
-                  onChange={(e) => setPriceType(e.target.value)}
-                >
-                  <option value={PRICE_TYPE_INCOMING}>Вхідна (оцінка)</option>
-                  <option value="роздріб">Роздріб</option>
-                  <option value="ціна 1">Ціна 1</option>
-                  <option value="ціна 2">Ціна 2</option>
-                  <option value="ціна 3">Ціна 3</option>
-                  <option value="ціна опт">Ціна опт</option>
-                </select>
-              </label>
-            </div>
+            <input
+              className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm"
+              placeholder="Фільтр списку: назва, артикул, вʼязкість"
+              value={listQuery}
+              onChange={(e) => setListQuery(e.target.value)}
+            />
           </div>
 
           {catalogLayout === "tiles" && (
@@ -2634,7 +2628,7 @@ export default function ProductsPage() {
             {!loading && groupedRows.length === 0 && (
               <div className="py-8 text-center text-gray-500 text-sm border border-dashed border-gray-300 rounded-xl">
                 {products.length === 0
-                  ? "Натисніть «Пошук» для завантаження товарів"
+                  ? "Оберіть групу або бренд, або знайдіть товар за артикулом"
                   : "Немає даних за обраними фільтрами"}
               </div>
             )}
@@ -2822,7 +2816,7 @@ export default function ProductsPage() {
               <tr>
                 <td colSpan={7} className="px-3 py-8 text-center text-gray-500">
                   {products.length === 0
-                    ? "Натисніть 'Пошук' для завантаження товарів"
+                    ? "Оберіть групу або бренд, або знайдіть товар за артикулом"
                     : "Немає даних за обраними фільтрами"}
                 </td>
               </tr>
