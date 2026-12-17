@@ -1135,26 +1135,36 @@ export default function ProductsPage() {
     setMasterMonitorLoading(true);
     try {
       const call = httpsCallable(functions, "monitorProductMasterData");
-      const { data } = await call({
-        supplier: masterMonitorSupplier,
-        fields: masterMonitorFields,
-        pageSize: MASTER_MONITOR_PAGE_SIZE,
-        cursor: append ? masterMonitorCursor : null,
-      });
-
-      const rows = Array.isArray(data?.rows) ? data.rows : [];
+      let cursor = append ? masterMonitorCursor : null;
+      let rows = [];
+      let scanned = 0;
+      let hasMore = false;
+      const maxEmptyPasses = 80;
+      for (let pass = 0; pass < maxEmptyPasses; pass++) {
+        const { data } = await call({
+          supplier: masterMonitorSupplier,
+          fields: masterMonitorFields,
+          pageSize: MASTER_MONITOR_PAGE_SIZE,
+          cursor,
+        });
+        rows = Array.isArray(data?.rows) ? data.rows : [];
+        scanned += Number(data?.scannedCount || 0);
+        hasMore = Boolean(data?.hasMore);
+        cursor = data?.nextCursor || null;
+        setMasterMonitorScanned((append ? masterMonitorScanned : 0) + scanned);
+        if (rows.length || !hasMore || !cursor) break;
+      }
       setMasterMonitorRows((prev) => {
         if (!append) return rows;
         const map = new Map(prev.map((row) => [row.productDocId, row]));
         rows.forEach((row) => map.set(row.productDocId, row));
         return Array.from(map.values());
       });
-      setMasterMonitorCursor(data?.nextCursor || null);
-      setMasterMonitorHasMore(Boolean(data?.hasMore));
-      setMasterMonitorScanned((prev) => (append ? prev : 0) + Number(data?.scannedCount || 0));
+      setMasterMonitorCursor(cursor);
+      setMasterMonitorHasMore(hasMore);
       setStatusMessage({
         type: "success",
-        text: `Моніторинг завершено: знайдено ${rows.length}, проскановано ${data?.scannedCount || 0}.`,
+        text: `Моніторинг завершено: знайдено ${rows.length}, проскановано ${scanned}.`,
       });
     } catch (e) {
       console.error("Помилка моніторингу master-даних", e);
@@ -1929,8 +1939,8 @@ export default function ProductsPage() {
               </button>
             </div>
             <p className="mt-3 text-xs text-slate-500">
-              Сторінка результату: {MASTER_MONITOR_PAGE_SIZE}. Система сканує товари вибраного постачальника
-              і показує тільки ті, де бракує вибраних master-полів.
+              Сторінка результату: {MASTER_MONITOR_PAGE_SIZE}. Якщо в перших 500 товарах нічого не бракує,
+              перевірка йде далі, поки не знайде такий товар або не закінчиться список постачальника.
             </p>
           </div>
 
