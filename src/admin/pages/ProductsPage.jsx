@@ -67,6 +67,20 @@ function priceTypeFromClient(client) {
   const value = String(client?.priceType || "").trim();
   return CLIENT_PRICE_TYPES.includes(value) ? value : "роздріб";
 }
+
+const MANAGER_DRAFT_KEY = "adminManagerOrderDraft";
+
+function readManagerDraft() {
+  try {
+    const raw = localStorage.getItem(MANAGER_DRAFT_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.cart)) return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
 const INCOMING_FROM_RETAIL_COEF = 0.66667;
 const MASTER_MONITOR_PAGE_SIZE = 100;
 /** Макс. довжина поля body у products/.../details/main (байти Firestore ~1MB на документ). */
@@ -152,7 +166,11 @@ export default function ProductsPage() {
   const [brandSearch, setBrandSearch] = useState(""); // Пошук по назві бренду
   const [listQuery, setListQuery] = useState("");
   const [smartQuery, setSmartQuery] = useState("");
-  const [showOnlyInStock, setShowOnlyInStock] = useState(false);
+  const [showOnlyInStock, setShowOnlyInStockState] = useState(() => localStorage.getItem("adminShowOnlyInStock") === "true");
+  const setShowOnlyInStock = (value) => {
+    setShowOnlyInStockState(value);
+    localStorage.setItem("adminShowOnlyInStock", String(value));
+  };
   const [showOnlyPartners, setShowOnlyPartnersState] = useState(() => localStorage.getItem("adminShowOnlyPartners") === "true");
   const setShowOnlyPartners = (value) => {
     setShowOnlyPartnersState(value);
@@ -160,13 +178,13 @@ export default function ProductsPage() {
   };
   const [pickedSuppliers, setPickedSuppliers] = useState(() => new Set());
   const [supplierPickerOpen, setSupplierPickerOpen] = useState(false);
-  const [priceType, setPriceType] = useState(PRICE_TYPE_INCOMING); // Цінова політика (за замовчуванням — оцінка вхідної)
+  const [priceType, setPriceType] = useState(() => readManagerDraft()?.priceType || PRICE_TYPE_INCOMING);
   const [selectedCurrency, setSelectedCurrency] = useState(() => localStorage.getItem('adminSelectedCurrency') || 'EUR'); // Валюта відображення
   const [uahRate, setUahRate] = useState(null); // Курс UAH до EUR
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   
   // Клієнт та пошук
-  const [selectedClient, setSelectedClient] = useState(null); // Вибраний клієнт
+  const [selectedClient, setSelectedClient] = useState(() => readManagerDraft()?.client || null);
   const [clientPricingRules, setClientPricingRules] = useState(null); // Правила ціноутворення
   
   // Використовуємо спільний хук для пошуку клієнтів
@@ -210,10 +228,11 @@ export default function ProductsPage() {
     }
   });
 
-  const [managerCart, setManagerCart] = useState([]);
+  const [managerCart, setManagerCart] = useState(() => readManagerDraft()?.cart || []);
   const [managerCartOpen, setManagerCartOpen] = useState(false);
   const [managerDraft, setManagerDraft] = useState(null);
-  const [managerNote, setManagerNote] = useState("");
+  const [managerNote, setManagerNote] = useState(() => readManagerDraft()?.note || "");
+  const [managerRequestId, setManagerRequestId] = useState(() => readManagerDraft()?.requestId || "");
   const [placingManagerOrder, setPlacingManagerOrder] = useState(false);
   const [suppliers, setSuppliers] = useState([]);
   const [categoriesList, setCategoriesList] = useState([]);
@@ -1384,6 +1403,30 @@ export default function ProductsPage() {
     });
   }, [selectedClient, managerCart]);
 
+  useEffect(() => {
+    if (!managerCart.length && !String(managerNote || "").trim()) {
+      localStorage.removeItem(MANAGER_DRAFT_KEY);
+      return;
+    }
+    const requestId = managerRequestId || (crypto.randomUUID ? crypto.randomUUID() : `mgr-${Date.now()}`);
+    if (!managerRequestId) setManagerRequestId(requestId);
+    const client = selectedClient
+      ? {
+        id: selectedClient.id,
+        name: selectedClient.name || "",
+        phone: selectedClient.phone || "",
+        priceType: selectedClient.priceType || "",
+      }
+      : null;
+    localStorage.setItem(MANAGER_DRAFT_KEY, JSON.stringify({
+      cart: managerCart,
+      note: managerNote,
+      client,
+      priceType,
+      requestId,
+    }));
+  }, [managerCart, managerNote, selectedClient, priceType, managerRequestId]);
+
   const confirmManagerDraft = useCallback(() => {
     if (!managerDraft || managerDraft.qty < 1) return;
     setManagerCart((prev) => {
@@ -1409,22 +1452,27 @@ export default function ProductsPage() {
           qty: line.qty,
         })),
         note: managerNote,
+        clientRequestId: managerRequestId || undefined,
       });
       setStatusMessage({
         type: "success",
-        text: data?.orderNumber
-          ? `Замовлення №${data.orderNumber} для ${selectedClient.name || selectedClient.id} створено. Позначка: менеджер.`
-          : "Замовлення створено.",
+        text: data?.reused
+          ? `Замовлення №${data.orderNumber} уже створене. Повторно не додавалось.`
+          : data?.orderNumber
+            ? `Замовлення №${data.orderNumber} для ${selectedClient.name || selectedClient.id} створено. Позначка: менеджер.`
+            : "Замовлення створено.",
       });
       setManagerCart([]);
       setManagerNote("");
+      setManagerRequestId("");
       setManagerCartOpen(false);
+      localStorage.removeItem(MANAGER_DRAFT_KEY);
     } catch (e) {
       setStatusMessage({ type: "error", text: e?.message || "Не вдалося створити замовлення" });
     } finally {
       setPlacingManagerOrder(false);
     }
-  }, [selectedClient, managerCart, managerNote, placingManagerOrder]);
+  }, [selectedClient, managerCart, managerNote, managerRequestId, placingManagerOrder]);
 
   const loadProductsByGroup = useCallback(async (groupId) => {
     if (!groupId) {
@@ -1649,10 +1697,6 @@ export default function ProductsPage() {
     setPickedSuppliers(new Set());
     setProducts([]);
     setDisplayRows([]);
-    setSelectedClient(null);
-    setClientPricingRules(null);
-    setClientSearch("");
-    setPriceType(PRICE_TYPE_INCOMING);
   };
 
   // Групування рядків по товарах для rowspan
