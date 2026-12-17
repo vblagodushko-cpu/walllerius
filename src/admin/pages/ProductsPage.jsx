@@ -212,6 +212,7 @@ export default function ProductsPage() {
 
   const [managerCart, setManagerCart] = useState([]);
   const [managerCartOpen, setManagerCartOpen] = useState(false);
+  const [managerDraft, setManagerDraft] = useState(null);
   const [managerNote, setManagerNote] = useState("");
   const [placingManagerOrder, setPlacingManagerOrder] = useState(false);
   const [suppliers, setSuppliers] = useState([]);
@@ -1365,27 +1366,33 @@ export default function ProductsPage() {
     return price;
   }, [priceType, selectedCurrency, uahRate]);
 
-  const addManagerLine = useCallback((product, row) => {
+  const openManagerDraft = useCallback((product, row) => {
     if (!selectedClient?.id) {
       setStatusMessage({ type: "error", text: "Спочатку оберіть клієнта." });
       return;
     }
     const key = `${product.docId}|${row.supplier}`;
-    setManagerCart((prev) => {
-      const hit = prev.find((line) => line.key === key);
-      if (hit) return prev.map((line) => line.key === key ? { ...line, qty: line.qty + 1 } : line);
-      return [...prev, {
-        key,
-        docId: product.docId,
-        brand: product.brand,
-        id: product.id,
-        name: product.name,
-        supplier: row.supplier,
-        qty: 1,
-      }];
+    const existing = managerCart.find((line) => line.key === key);
+    setManagerDraft({
+      key,
+      docId: product.docId,
+      brand: product.brand,
+      id: product.id,
+      name: product.name,
+      supplier: row.supplier,
+      qty: existing?.qty || 1,
     });
-    setManagerCartOpen(true);
-  }, [selectedClient]);
+  }, [selectedClient, managerCart]);
+
+  const confirmManagerDraft = useCallback(() => {
+    if (!managerDraft || managerDraft.qty < 1) return;
+    setManagerCart((prev) => {
+      const hit = prev.find((line) => line.key === managerDraft.key);
+      if (hit) return prev.map((line) => line.key === managerDraft.key ? { ...line, qty: managerDraft.qty } : line);
+      return [...prev, managerDraft];
+    });
+    setManagerDraft(null);
+  }, [managerDraft]);
 
   const placeManagerOrder = useCallback(async () => {
     if (!selectedClient?.id || !managerCart.length || placingManagerOrder) return;
@@ -2570,7 +2577,7 @@ export default function ProductsPage() {
                             <span className="font-semibold">{offerPriceText(row)}</span>
                             <button
                               type="button"
-                              onClick={() => addManagerLine(group.product, row)}
+                              onClick={() => openManagerDraft(group.product, row)}
                               className="rounded bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800"
                               title="Додати в замовлення клієнта"
                             >
@@ -2663,7 +2670,7 @@ export default function ProductsPage() {
                         <span className="font-semibold text-sm">{priceText}</span>
                         <button
                           type="button"
-                          onClick={() => addManagerLine(group.product, row)}
+                          onClick={() => openManagerDraft(group.product, row)}
                           className="rounded bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800"
                           title="Додати в замовлення клієнта"
                         >
@@ -2771,7 +2778,7 @@ export default function ProductsPage() {
 
                       <button
                         type="button"
-                        onClick={() => addManagerLine(group.product, row)}
+                        onClick={() => openManagerDraft(group.product, row)}
                         className="rounded bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800"
                         title="Додати в замовлення клієнта"
                       >
@@ -2813,7 +2820,29 @@ export default function ProductsPage() {
           onStatus={(s) => setStatusMessage({ type: s.type, text: s.text || s.message })}
         />
       )}
-      {managerCart.length > 0 && !managerCartOpen ? (
+      {managerDraft ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+          <button type="button" aria-label="Закрити" className="absolute inset-0 bg-black/40" onClick={() => setManagerDraft(null)} />
+          <div className="relative w-full max-w-md rounded-t-2xl bg-white p-4 shadow-xl sm:rounded-2xl">
+            <h3 className="text-base font-semibold">Додати до замовлення</h3>
+            <p className="mt-1 text-sm text-slate-700">{managerDraft.brand} {managerDraft.id}</p>
+            <p className="truncate text-xs text-slate-500">{managerDraft.name} · {managerDraft.supplier}</p>
+            <div className="mt-4 flex items-center justify-center gap-3">
+              <button type="button" className="h-10 w-10 rounded-xl bg-slate-100 text-lg" onClick={() => setManagerDraft((prev) => prev && prev.qty > 1 ? { ...prev, qty: prev.qty - 1 } : prev)}>−</button>
+              <span className="w-8 text-center text-lg font-semibold">{managerDraft.qty}</span>
+              <button type="button" className="h-10 w-10 rounded-xl bg-slate-100 text-lg" onClick={() => setManagerDraft((prev) => prev ? { ...prev, qty: prev.qty + 1 } : prev)}>+</button>
+            </div>
+            <button
+              type="button"
+              className="mt-4 w-full rounded-xl bg-amber-500 py-3 text-sm font-semibold text-white"
+              onClick={confirmManagerDraft}
+            >
+              Додати і продовжити
+            </button>
+          </div>
+        </div>
+      ) : null}
+      {managerCart.length > 0 && !managerCartOpen && !managerDraft ? (
         <button
           type="button"
           className="fixed bottom-4 right-4 z-40 rounded-full bg-amber-500 px-4 py-3 text-sm font-semibold text-white shadow-lg"
