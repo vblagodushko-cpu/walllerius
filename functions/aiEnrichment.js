@@ -227,6 +227,47 @@ async function fetchSourceUrls(urls) {
   return results.filter(Boolean);
 }
 
+async function searchProductFacts(apiKey, { brand, id, name }) {
+  const title = [brand, name, id].map((part) => str(part, 200)).filter(Boolean).join(" ");
+  if (!title) return null;
+  const url =
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}` +
+    `:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{
+        role: "user",
+        parts: [{
+          text:
+            `Знайди в інтернеті опис автохімії «${title}». ` +
+            "Перекажи лише факти зі знайдених сторінок: що це за продукт, колір, технологія або тип присадок, " +
+            "для яких двигунів і систем, як застосовувати, офіційні допуски й об'єм. " +
+            "Не вигадуй те, чого немає в джерелах. Якщо сторінок немає — так і напиши.",
+        }],
+      }],
+      tools: [{ google_search: {} }],
+    }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    logger.warn("Product web search failed", { status: res.status, body: errText.slice(0, 240) });
+    return null;
+  }
+  const data = await res.json();
+  const text = str(data?.candidates?.[0]?.content?.parts?.map((part) => part.text).filter(Boolean).join("\n"), 6000);
+  const chunks = data?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+  const urls = [];
+  chunks.forEach((chunk) => {
+    const uri = str(chunk?.web?.uri, 500);
+    if (uri && !urls.includes(uri)) urls.push(uri);
+  });
+  if (!text && !urls.length) return null;
+  return { text, urls: urls.slice(0, MAX_SOURCE_URLS) };
+}
+
 async function callGemini(apiKey, systemPrompt, userPrompt) {
   const url =
     `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}` +
@@ -358,7 +399,7 @@ function buildPrompt({
       "pack — об'єм у літрах, лише число без одиниць: \"0.2\", \"1\", \"4\", \"5\", \"20\". Не пиши \"200 мл\", \"4л\", \"4 л\", \"1L\". 200 мл → \"0.2\". Для штучних товарів (фільтри, свічки) — порожній рядок.",
       "Якщо даних недостатньо для tolerances, viscosities, pack чи synonyms — порожній рядок або [] і поясни в notes. На categories це правило не поширюється.",
       "Не вигадуй OEM/стандарти без впевненості.",
-      "detailBody — розгорнутий опис для картки товару, 4–8 речень, звичайний текст без markdown. Поясни, що це за продукт, для яких вузлів і умов він призначений, тип бази чи присадок, практичні властивості і як його застосовувати. Не повторюй лише назву й об'єм. Допуски в тексті згадуй лише якщо вони є в allowedTolerances або вже вказані у вхідних даних. Не вигадуй номери допусків і кроси.",
+      "detailBody — розгорнутий опис для картки товару, 4–8 речень, звичайний текст без markdown. Якщо є sourceDocuments, бери з них конкретні факти: колір, технологію, призначення, спосіб застосування й допуски, які там названі. Не замінюй це загальними фразами про «захист від корозії». Допуск, якого немає ні в джерелі, ні в allowedTolerances, не пиши.",
       ...(sourceDocs.length ? ["sourceDocuments надані користувачем — використовуй їх як першоджерело."] : []),
     ],
     responseSchema: {
@@ -417,7 +458,7 @@ const SYSTEM_PROMPT =
   "Детальний опис пиши розгорнуто: кілька речень про призначення і властивості товару, а не одне речення з назви.";
 
 exports.suggestProductEnrichment = onCall(
-  { region: REGION, cors: true },
+  { region: REGION, cors: true, timeoutSeconds: 120 },
   async (request) => {
     if (!request.auth?.token?.admin) {
       throw new HttpsError("permission-denied", "Потрібен адмін-доступ.");
@@ -502,7 +543,20 @@ exports.suggestProductEnrichment = onCall(
     }
 
     const rawSourceUrls = Array.isArray(sourceUrls) ? sourceUrls : [];
-    const sourceDocs = rawSourceUrls.length ? await fetchSourceUrls(rawSourceUrls) : [];
+    const webFacts = targetFields.includes("detailBody")
+      ? await searchProductFacts(apiKey, {
+        brand: productBrand,
+        id: cleanId,
+        name: str(product.name, 500),
+      }).catch((error) => {
+        logger.warn("Product web search error", { message: String(error?.message || error) });
+        return null;
+      })
+      : null;
+    const sourceDocs = [
+      ...(webFacts?.text ? [{ url: "web-search", text: webFacts.text }] : []),
+      ...(await fetchSourceUrls([...(webFacts?.urls || []), ...rawSourceUrls])),
+    ];
     if (rawSourceUrls.length) {
       logger.info("Source URLs fetched", {
         uid: request.auth.uid,
