@@ -9,7 +9,6 @@ import {
   doc,
   getDoc,
   setDoc,
-  addDoc,
   serverTimestamp,
   deleteField,
 } from "firebase/firestore";
@@ -211,15 +210,6 @@ export default function ProductsPage() {
     }
   });
 
-  // Модалка замовлення
-  const [orderModalProduct, setOrderModalProduct] = useState(null);
-  const [orderModalOffer, setOrderModalOffer] = useState(null); // Конкретна пропозиція
-  const [orderForm, setOrderForm] = useState({
-    supplierId: "",
-    quantity: "",
-    price: "",
-    currency: "EUR",
-  });
   const [managerCart, setManagerCart] = useState([]);
   const [managerCartOpen, setManagerCartOpen] = useState(false);
   const [managerNote, setManagerNote] = useState("");
@@ -1375,32 +1365,6 @@ export default function ProductsPage() {
     return price;
   }, [priceType, selectedCurrency, uahRate]);
 
-  // Функції для модалки замовлення
-  const openOrderModal = useCallback((product, offer) => {
-    setOrderModalProduct(product);
-    setOrderModalOffer(offer);
-    
-    const incomingEst = estimateIncomingFromRetail(offer?.publicPrices);
-    const price =
-      offer?.price != null && offer.price > 0
-        ? Number(offer.price).toFixed(2)
-        : incomingEst != null && incomingEst > 0
-          ? incomingEst.toFixed(2)
-          : "";
-      
-    setOrderForm({
-      supplierId: offer?.supplier || "",
-      quantity: "1",
-      price,
-      currency: "EUR",
-    });
-  }, []);
-
-  const closeOrderModal = useCallback(() => {
-    setOrderModalProduct(null);
-    setOrderModalOffer(null);
-  }, []);
-
   const addManagerLine = useCallback((product, row) => {
     if (!selectedClient?.id) {
       setStatusMessage({ type: "error", text: "Спочатку оберіть клієнта." });
@@ -1454,59 +1418,6 @@ export default function ProductsPage() {
       setPlacingManagerOrder(false);
     }
   }, [selectedClient, managerCart, managerNote, placingManagerOrder]);
-
-  const handleCreateOrder = useCallback(async () => {
-    if (!orderModalProduct || !orderModalOffer) return;
-    
-    const supplier = suppliers.find(s => 
-      s.id === orderForm.supplierId || s.name === orderForm.supplierId
-    );
-    const quantity = Number(orderForm.quantity);
-    const price = Number(orderForm.price);
-    const isQuickOrder = !orderForm.supplierId;
-    const resolvedSupplierId = supplier?.id || orderForm.supplierId || "quick";
-    const resolvedSupplierName = supplier?.name || orderForm.supplierId || "quick";
-    if (!Number.isFinite(quantity) || quantity <= 0) {
-      setStatusMessage({ type: "error", text: "Кількість має бути > 0" });
-      return;
-    }
-    if (!Number.isFinite(price) || price < 0) {
-      setStatusMessage({ type: "error", text: "Некоректна ціна" });
-      return;
-    }
-
-    try {
-      await addDoc(
-        collection(db, `/artifacts/${appId}/public/data/purchaseOrders`),
-        {
-          productDocId: orderModalProduct.docId,
-          productBrand: orderModalProduct.brand,
-          productId: orderModalProduct.id,
-          productName: orderModalProduct.name,
-          supplierId: resolvedSupplierId,
-          supplierName: resolvedSupplierName,
-          isQuickOrder,
-          quantity,
-          price,
-          currency: orderForm.currency,
-          status: "open",
-          createdAt: serverTimestamp(),
-        }
-      );
-
-      setStatusMessage({
-        type: "success",
-        text: `Замовлення створено: ${resolvedSupplierName}, ${quantity} шт.`,
-      });
-      closeOrderModal();
-    } catch (e) {
-      console.error("Помилка створення замовлення:", e);
-      setStatusMessage({
-        type: "error",
-        text: e?.message || "Помилка створення замовлення",
-      });
-    }
-  }, [orderModalProduct, orderModalOffer, orderForm, suppliers, closeOrderModal]);
 
   const loadProductsByGroup = useCallback(async (groupId) => {
     if (!groupId) {
@@ -2665,14 +2576,6 @@ export default function ProductsPage() {
                             >
                               Клієнту
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => openOrderModal(group.product, row)}
-                              className="p-1.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors"
-                              title="Закупівля у постачальника"
-                            >
-                              🛒
-                            </button>
                           </div>
                         </div>
                       ))}
@@ -2765,13 +2668,6 @@ export default function ProductsPage() {
                           title="Додати в замовлення клієнта"
                         >
                           Клієнту
-                        </button>
-                        <button
-                          onClick={() => openOrderModal(group.product, row)}
-                          className="p-1.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors"
-                          title="Закупівля у постачальника"
-                        >
-                          🛒
                         </button>
                       </div>
                     </div>
@@ -2881,13 +2777,6 @@ export default function ProductsPage() {
                       >
                         Клієнту
                       </button>
-                      <button
-                        onClick={() => openOrderModal(group.product, row)}
-                        className="px-2 py-1 rounded text-sm bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-colors"
-                        title="Закупівля у постачальника"
-                      >
-                        🛒
-                      </button>
                     </div>
                   </td>
                 </tr>
@@ -2974,158 +2863,6 @@ export default function ProductsPage() {
           </div>
         </div>
       ) : null}
-      {/* Модалка створення замовлення */}
-      {orderModalProduct && orderModalOffer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div
-            className="absolute inset-0 bg-black/40"
-            onClick={closeOrderModal}
-          />
-          <div className="relative bg-white rounded-2xl shadow-xl w-[min(480px,96vw)] max-h-[90vh] overflow-auto">
-            <div className="px-5 py-3 border-b flex items-center justify-between">
-              <h3 className="text-lg font-semibold">
-                Нове замовлення на закупку
-              </h3>
-              <button
-                className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-sm"
-                onClick={closeOrderModal}
-              >
-                Закрити
-              </button>
-            </div>
-            <div className="p-5 space-y-4 text-sm">
-              <div>
-                <div className="font-medium">
-                  {orderModalProduct.brand} • {orderModalProduct.id}
-                </div>
-                <div className="text-slate-500">
-                  {orderModalProduct.name}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div>
-                  <span className="text-slate-500">Постачальник:</span>
-                  <div className="font-medium">{orderModalOffer.supplier}</div>
-                </div>
-                <div>
-                  <span className="text-slate-500">Наявність:</span>
-                  <div className="font-medium">{orderModalOffer.stock} шт.</div>
-                </div>
-                <div>
-                  <span className="text-slate-500">Вхідна (оцінка з роздрібу):</span>
-                  <div className="font-medium text-blue-600">
-                    {(() => {
-                      const est = estimateIncomingFromRetail(orderModalOffer.publicPrices);
-                      if (est != null && est > 0) return est.toFixed(2);
-                      if (orderModalOffer.price != null && orderModalOffer.price > 0) {
-                        return Number(orderModalOffer.price).toFixed(2);
-                      }
-                      return "—";
-                    })()}
-                  </div>
-                </div>
-              </div>
-
-              <div className="border-t pt-4 space-y-3">
-                <div>
-                  <label className="block text-xs text-slate-600 mb-1">
-                    Постачальник
-                  </label>
-                  <select
-                    className="w-full px-3 py-2 border rounded-lg"
-                    value={orderForm.supplierId}
-                    onChange={(e) =>
-                      setOrderForm((prev) => ({
-                        ...prev,
-                        supplierId: e.target.value,
-                      }))
-                    }
-                  >
-                    <option value="">Оберіть постачальника</option>
-                    {suppliers.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name || s.id}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs text-slate-600 mb-1">
-                      Кількість
-                    </label>
-                    <input
-                      type="number"
-                      className="w-full px-3 py-2 border rounded-lg"
-                      value={orderForm.quantity}
-                      onChange={(e) =>
-                        setOrderForm((prev) => ({
-                          ...prev,
-                          quantity: e.target.value,
-                        }))
-                      }
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-slate-600 mb-1">
-                      Валюта
-                    </label>
-                    <select
-                      className="w-full px-3 py-2 border rounded-lg"
-                      value={orderForm.currency}
-                      onChange={(e) =>
-                        setOrderForm((prev) => ({
-                          ...prev,
-                          currency: e.target.value,
-                        }))
-                      }
-                    >
-                      <option value="EUR">EUR</option>
-                      <option value="USD">USD</option>
-                      <option value="UAH">UAH</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs text-slate-600 mb-1">
-                    Ціна за одиницю
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    className="w-full px-3 py-2 border rounded-lg"
-                    value={orderForm.price}
-                    onChange={(e) =>
-                      setOrderForm((prev) => ({
-                        ...prev,
-                        price: e.target.value,
-                      }))
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  className="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-sm"
-                  onClick={closeOrderModal}
-                >
-                  Скасувати
-                </button>
-                <button
-                  className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm"
-                  onClick={handleCreateOrder}
-                >
-                  Зберегти
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
