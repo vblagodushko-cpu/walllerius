@@ -25,6 +25,7 @@ import {
 } from "../../utils/productImage";
 import { httpsCallable } from "firebase/functions";
 import { fetchProductsByBrandNames } from "../../utils/brandQuery.js";
+import { productMatchesListQuery } from "../../utils/articleMatch.js";
 import { db, functions } from "../../firebase-config";
 import Tabs from "../components/Tabs.jsx";
 import CatalogTilePhoto from "../../components/CatalogTilePhoto.jsx";
@@ -52,6 +53,20 @@ if (!appId) {
 }
 /** Тип ціни «вхідна» — оцінка як у PurchasesPage: роздріб × коефіцієнт */
 const PRICE_TYPE_INCOMING = "вхідна";
+const CLIENT_PRICE_TYPES = ["роздріб", "ціна 1", "ціна 2", "ціна 3", "ціна опт"];
+const PRICE_TYPE_LABELS = {
+  [PRICE_TYPE_INCOMING]: "Вхідна (оцінка)",
+  "роздріб": "Роздріб",
+  "ціна 1": "Ціна 1",
+  "ціна 2": "Ціна 2",
+  "ціна 3": "Ціна 3",
+  "ціна опт": "Ціна опт",
+};
+
+function priceTypeFromClient(client) {
+  const value = String(client?.priceType || "").trim();
+  return CLIENT_PRICE_TYPES.includes(value) ? value : "роздріб";
+}
 const INCOMING_FROM_RETAIL_COEF = 0.66667;
 const MASTER_MONITOR_PAGE_SIZE = 100;
 /** Макс. довжина поля body у products/.../details/main (байти Firestore ~1MB на документ). */
@@ -134,9 +149,10 @@ export default function ProductsPage() {
   // Фільтри
   const [selectedBrand, setSelectedBrand] = useState(""); // ID бренду з кешу
   const [brandSearch, setBrandSearch] = useState(""); // Пошук по назві бренду
-  const [articleSearch, setArticleSearch] = useState("");
-  const [nameSearch, setNameSearch] = useState(""); // Клієнтський фільтр по назві/артикулу
-  const [selectedSupplier, setSelectedSupplier] = useState("Мій склад"); // Клієнтська фільтрація (за замовчуванням "Мій склад")
+  const [listQuery, setListQuery] = useState("");
+  const [showOnlyInStock, setShowOnlyInStock] = useState(false);
+  const [showOnlyPartners, setShowOnlyPartners] = useState(false);
+  const [selectedSupplier, setSelectedSupplier] = useState("all");
   const [priceType, setPriceType] = useState(PRICE_TYPE_INCOMING); // Цінова політика (за замовчуванням — оцінка вхідної)
   const [selectedCurrency, setSelectedCurrency] = useState(() => localStorage.getItem('adminSelectedCurrency') || 'EUR'); // Валюта відображення
   const [uahRate, setUahRate] = useState(null); // Курс UAH до EUR
@@ -1499,9 +1515,10 @@ export default function ProductsPage() {
     setLoading(true);
     try {
       // Якщо є артикул - використовуємо Cloud Function (як на порталі, з підтримкою синонімів)
-      if (articleSearch.trim()) {
+      const queryText = listQuery.trim();
+      if (queryText && !selectedBrand && !selectedGroup) {
         const call = httpsCallable(functions, 'searchProductsByArticle');
-        const { data } = await call({ article: articleSearch.trim() });
+        const { data } = await call({ article: queryText });
         
         if (data.ok) {
           setProducts(data.products || []);
@@ -1557,15 +1574,15 @@ export default function ProductsPage() {
     } finally {
       setLoading(false);
     }
-  }, [selectedBrand, selectedGroup, articleSearch, brandsList, loadProductsByGroup]);
+  }, [selectedBrand, selectedGroup, listQuery, brandsList, loadProductsByGroup]);
 
   // Автоматичний пошук при виборі бренда (якщо артикул порожній)
   useEffect(() => {
     // Якщо вибрано бренд і артикул порожній - виконуємо пошук автоматично
-    if (selectedBrand && !articleSearch.trim()) {
+    if (selectedBrand && !listQuery.trim()) {
       handleSearch();
     }
-  }, [selectedBrand, articleSearch, handleSearch]);
+  }, [selectedBrand, listQuery, handleSearch]);
 
   // Обробка offers[] та клієнтська фільтрація по постачальнику
   useEffect(() => {
@@ -1575,26 +1592,19 @@ export default function ProductsPage() {
     }
     
     const rows = [];
-    const nameQ = nameSearch.trim().toLowerCase();
-    
     for (const product of products) {
       if (!product.offers || !Array.isArray(product.offers)) {
         continue;
       }
 
-      // Фільтр по назві/артикулу (клієнтський)
-      if (nameQ &&
-        !String(product.name || "").toLowerCase().includes(nameQ) &&
-        !String(product.id || "").toLowerCase().includes(nameQ)
-      ) continue;
-      
-      // Фільтрація по постачальнику (клієнтська)
-      let filteredOffers = product.offers;
-      if (selectedSupplier !== "all") {
-        filteredOffers = product.offers.filter(
-          offer => offer.supplier === selectedSupplier
-        );
-      }
+      if (!productMatchesListQuery(product, listQuery)) continue;
+
+      let filteredOffers = product.offers.filter((offer) => {
+        if (showOnlyInStock && !(Number(offer.stock) > 0)) return false;
+        if (selectedSupplier !== "all") return offer.supplier === selectedSupplier;
+        if (!showOnlyPartners && offer.supplier !== "Мій склад") return false;
+        return true;
+      });
       
       // Сортування offers: спочатку "Мій склад", потім інші по зростанню ціни
       filteredOffers.sort((a, b) => {
@@ -1639,7 +1649,7 @@ export default function ProductsPage() {
     }
     
     setDisplayRows(rows);
-  }, [products, selectedSupplier, nameSearch, getPrice, selectedClient, clientPricingRules, calculatePriceWithRules]);
+  }, [products, selectedSupplier, listQuery, showOnlyInStock, showOnlyPartners, getPrice, selectedClient, clientPricingRules, calculatePriceWithRules]);
 
   // Очищення фільтрів
   const handleClear = () => {
@@ -1647,14 +1657,14 @@ export default function ProductsPage() {
     setSelectedGroup(null);
     setExpandedGroup(null);
     setBrandSearch("");
-    setArticleSearch("");
-    setNameSearch("");
+    setListQuery("");
     setSelectedSupplier("all");
     setProducts([]);
     setDisplayRows([]);
     setSelectedClient(null);
     setClientPricingRules(null);
     setClientSearch("");
+    setPriceType(PRICE_TYPE_INCOMING);
   };
 
   // Групування рядків по товарах для rowspan
@@ -2124,7 +2134,7 @@ export default function ProductsPage() {
                     setSelectedGroup(null);
                     setExpandedGroup(null);
                     setBrandSearch("");
-                    setArticleSearch("");
+                    setListQuery("");
                     setProducts([]);
                     setDisplayRows([]);
                   }}
@@ -2158,7 +2168,7 @@ export default function ProductsPage() {
                                 setSelectedBrand(brand.id);
                                 setSelectedGroup(null);
                                 setExpandedGroup(null);
-                                setArticleSearch("");
+                                setListQuery("");
                               }
                             } else {
                               // Для preset-груп з кількома брендами - розгортаємо/згортаємо
@@ -2171,7 +2181,7 @@ export default function ProductsPage() {
                                 setExpandedGroup(group.id);
                                 setSelectedGroup(null);
                                 setSelectedBrand("");
-                                setArticleSearch("");
+                                setListQuery("");
                                 setProducts([]);
                                 setDisplayRows([]);
                               }
@@ -2180,7 +2190,7 @@ export default function ProductsPage() {
                             setSelectedGroup(group.id);
                             setSelectedBrand("");
                             setExpandedGroup(null);
-                            setArticleSearch("");
+                            setListQuery("");
                             loadProductsByGroup(group.id);
                           }
                         }}
@@ -2210,7 +2220,7 @@ export default function ProductsPage() {
                                   setSelectedBrand(nextBrandId);
                                   setSelectedGroup(null);
                                   setExpandedGroup(null);
-                                  setArticleSearch("");
+                                  setListQuery("");
                                   if (!nextBrandId) {
                                     setProducts([]);
                                     setDisplayRows([]);
@@ -2267,7 +2277,7 @@ export default function ProductsPage() {
                             setSelectedBrand(nextBrandId);
                             setSelectedGroup(null);
                             setExpandedGroup(null);
-                            setArticleSearch("");
+                            setListQuery("");
                             if (!nextBrandId) {
                               setProducts([]);
                               setDisplayRows([]);
@@ -2313,145 +2323,41 @@ export default function ProductsPage() {
           }}
           onTouchCancel={() => { adminSwipeRef.current = null; }}
         >
-          {/* Фільтри та пошук */}
-          <div className="flex flex-wrap gap-2 items-center mb-4">
-            {/* Пошук клієнта */}
-            <div className="relative flex-1 min-w-[200px]">
+          <div className="mb-3 space-y-2">
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-stone-200 bg-white px-3 py-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-stone-700">
+                <input type="checkbox" className="peer sr-only" checked={showOnlyInStock} onChange={(e) => setShowOnlyInStock(e.target.checked)} />
+                <span className="relative h-6 w-11 rounded-full bg-stone-300 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:bg-indigo-700 peer-checked:after:translate-x-5" />
+                Наявні
+              </label>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-stone-700">
+                <input type="checkbox" className="peer sr-only" checked={showOnlyPartners} onChange={(e) => setShowOnlyPartners(e.target.checked)} />
+                <span className="relative h-6 w-11 rounded-full bg-stone-300 after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:transition peer-checked:bg-indigo-700 peer-checked:after:translate-x-5" />
+                Партнери
+              </label>
               <input
-                className="border rounded px-3 py-2 w-full"
-                placeholder="Пошук клієнта: телефон або код"
-                value={clientSearch}
-                onChange={(e) => setClientSearch(e.target.value)}
-                onBlur={() => {
-                  // Затримка перед закриттям, щоб клік по результату встиг спрацювати
-                  // Результати очистяться автоматично через хук, коли searchQuery стане порожнім
-                  setTimeout(() => {}, 200);
+                className="min-w-[12rem] flex-1 rounded-xl border border-stone-200 px-3 py-1.5 text-sm"
+                placeholder="Артикул або назва"
+                value={listQuery}
+                onChange={(e) => setListQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleSearch();
                 }}
               />
-              {/* Випадаючий список результатів */}
-              {/* Показуємо тільки якщо є текст у полі пошуку */}
-              {clientSearch.trim() && clientSearchResults.length > 0 && (
-                <div className="absolute z-10 w-full mt-1 bg-white border rounded-lg shadow-lg max-h-60 overflow-auto">
-                  {clientSearchResults.map((client) => (
-                    <button
-                      key={client.id}
-                      type="button"
-                      className="w-full text-left px-3 py-2 hover:bg-gray-100 border-b last:border-b-0"
-                      onClick={() => {
-                        setSelectedClient(client);
-                        setClientSearch("");
-                        // Результати очистяться автоматично через хук
-                      }}
-                    >
-                      <div className="font-medium">{client.name || client.id}</div>
-                      <div className="text-xs text-gray-500">
-                        {client.id} {client.phone ? `• ${client.phone}` : ""}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {searchingClients && (
-                <div className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 text-sm">
-                  Завантаження...
-                </div>
-              )}
-            </div>
-
-            {/* Бейдж вибраного клієнта */}
-            {selectedClient && (
-              <div className="flex items-center gap-2 px-3 py-2 bg-indigo-50 rounded-lg border border-indigo-200">
-                <span className="text-sm font-medium text-indigo-700">
-                  {selectedClient.name || selectedClient.id}
-                </span>
-                <button
-                  type="button"
-                  className="text-indigo-600 hover:text-indigo-800 text-lg font-bold"
-                  onClick={() => {
-                    setSelectedClient(null);
-                    setClientPricingRules(null);
-                  }}
-                  title="Очистити вибір клієнта"
-                >
-                  ×
-                </button>
-              </div>
-            )}
-
-            {/* Пошук по артикулу */}
-            <input
-              className="border rounded px-3 py-2 flex-1 min-w-[160px]"
-              placeholder="Пошук по артикулу"
-              value={articleSearch}
-              onChange={(e) => setArticleSearch(e.target.value)}
-              onKeyPress={(e) => {
-                if (e.key === "Enter") handleSearch();
-              }}
-            />
-
-            {/* Фільтр по назві товару (client-side, без запиту) */}
-            <input
-              className="border rounded px-3 py-2 flex-1 min-w-[160px]"
-              placeholder="Фільтр по назві…"
-              value={nameSearch}
-              onChange={(e) => setNameSearch(e.target.value)}
-            />
-
-            {/* Фільтр по постачальнику (клієнтська дорізка) */}
-            <select
-              className="border rounded px-3 py-2"
-              value={selectedSupplier}
-              onChange={(e) => setSelectedSupplier(e.target.value)}
-            >
-              <option value="all">Всі постачальники</option>
-              {suppliersList.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-
-            {/* Перемикач цінової політики */}
-            <select
-              className="border rounded px-3 py-2"
-              value={priceType}
-              onChange={(e) => setPriceType(e.target.value)}
-            >
-              <option value={PRICE_TYPE_INCOMING}>Вхідна (оцінка)</option>
-              <option value="роздріб">Роздріб</option>
-              <option value="ціна 1">Ціна 1</option>
-              <option value="ціна 2">Ціна 2</option>
-              <option value="ціна 3">Ціна 3</option>
-              <option value="ціна опт">Ціна опт</option>
-            </select>
-
-            {/* Вибір валюти */}
-            <select
-              className="border rounded px-3 py-2"
-              value={selectedCurrency}
-              onChange={(e) => setSelectedCurrency(e.target.value)}
-            >
-              <option value="EUR">€ EUR</option>
-              <option value="UAH">₴ UAH</option>
-            </select>
-
-            {/* Кнопки */}
-            <button
-              className="px-4 py-2 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-60"
-              onClick={handleSearch}
-              disabled={loading}
-            >
-              {loading ? "Завантаження…" : "Пошук"}
-            </button>
-
-            <button
-              className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-60"
-              onClick={handleClear}
-              disabled={loading}
-            >
-              Очистити
-            </button>
-
+              <button
+                className="rounded-xl bg-indigo-600 px-4 py-1.5 text-sm text-white hover:bg-indigo-700 disabled:opacity-60"
+                onClick={handleSearch}
+                disabled={loading}
+              >
+                {loading ? "Завантаження…" : "Знайти"}
+              </button>
+              <button
+                className="rounded-xl bg-slate-100 px-3 py-1.5 text-sm hover:bg-slate-200 disabled:opacity-60"
+                onClick={handleClear}
+                disabled={loading}
+              >
+                Очистити
+              </button>
             <div className="ml-auto flex items-center gap-2">
               <div className="inline-flex rounded-lg border border-gray-200 p-0.5 bg-gray-50">
                 <button
@@ -2478,6 +2384,101 @@ export default function ProductsPage() {
                 {catalogLayout === "tiles" ? "товарів" : "рядків"}
               </div>
             </div>
+            </div>
+            <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-stone-200 bg-white px-3 py-2">
+              <label className="relative min-w-[14rem] flex-1 text-xs font-medium text-slate-600">
+                Клієнт
+                <input
+                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-sm font-normal text-slate-900"
+                  placeholder="Телефон або код"
+                  value={clientSearch}
+                  onChange={(e) => setClientSearch(e.target.value)}
+                />
+                {clientSearch.trim() && clientSearchResults.length > 0 && (
+                  <div className="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-lg border bg-white shadow-lg">
+                    {clientSearchResults.map((client) => (
+                      <button
+                        key={client.id}
+                        type="button"
+                        className="w-full border-b px-3 py-2 text-left last:border-b-0 hover:bg-gray-100"
+                        onClick={() => {
+                          setSelectedClient(client);
+                          setClientSearch("");
+                          setPriceType(priceTypeFromClient(client));
+                        }}
+                      >
+                        <div className="text-sm font-medium text-slate-900">{client.name || client.id}</div>
+                        <div className="text-xs font-normal text-gray-500">
+                          {client.id} {client.phone ? `• ${client.phone}` : ""} · {PRICE_TYPE_LABELS[priceTypeFromClient(client)]}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {searchingClients && (
+                  <span className="absolute right-2 top-7 text-xs font-normal text-gray-400">Шукаю…</span>
+                )}
+              </label>
+              {selectedClient && (
+                <div className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5">
+                  <span className="text-sm font-medium text-indigo-700">
+                    {selectedClient.name || selectedClient.id}
+                    <span className="ml-2 text-xs font-normal">{PRICE_TYPE_LABELS[priceType] || priceType}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="text-lg font-bold text-indigo-600 hover:text-indigo-800"
+                    onClick={() => {
+                      setSelectedClient(null);
+                      setClientPricingRules(null);
+                      setPriceType(PRICE_TYPE_INCOMING);
+                    }}
+                    title="Прибрати клієнта"
+                  >
+                    ×
+                  </button>
+                </div>
+              )}
+              <label className="min-w-[10rem] text-xs font-medium text-slate-600">
+                Постачальник
+                <select
+                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-sm font-normal text-slate-900"
+                  value={selectedSupplier}
+                  onChange={(e) => setSelectedSupplier(e.target.value)}
+                >
+                  <option value="all">Усі</option>
+                  {suppliersList.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="min-w-[10rem] text-xs font-medium text-slate-600">
+                Ціна
+                <select
+                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-sm font-normal text-slate-900"
+                  value={priceType}
+                  onChange={(e) => setPriceType(e.target.value)}
+                >
+                  <option value={PRICE_TYPE_INCOMING}>Вхідна (оцінка)</option>
+                  <option value="роздріб">Роздріб</option>
+                  <option value="ціна 1">Ціна 1</option>
+                  <option value="ціна 2">Ціна 2</option>
+                  <option value="ціна 3">Ціна 3</option>
+                  <option value="ціна опт">Ціна опт</option>
+                </select>
+              </label>
+              <label className="min-w-[7rem] text-xs font-medium text-slate-600">
+                Валюта
+                <select
+                  className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-1.5 text-sm font-normal text-slate-900"
+                  value={selectedCurrency}
+                  onChange={(e) => setSelectedCurrency(e.target.value)}
+                >
+                  <option value="EUR">€ EUR</option>
+                  <option value="UAH">₴ UAH</option>
+                </select>
+              </label>
+            </div>
           </div>
 
           {catalogLayout === "tiles" && (
@@ -2488,7 +2489,7 @@ export default function ProductsPage() {
               {!loading && groupedRows.length === 0 && (
                 <div className="py-8 text-center text-gray-500 text-sm border border-dashed border-gray-300 rounded-xl">
                   {products.length === 0
-                    ? "Натисніть «Пошук» для завантаження товарів"
+                    ? "Оберіть групу або бренд, або знайдіть товар за артикулом"
                     : "Немає даних за обраними фільтрами"}
                 </div>
               )}
