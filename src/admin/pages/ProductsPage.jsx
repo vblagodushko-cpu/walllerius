@@ -220,6 +220,10 @@ export default function ProductsPage() {
     price: "",
     currency: "EUR",
   });
+  const [managerCart, setManagerCart] = useState([]);
+  const [managerCartOpen, setManagerCartOpen] = useState(false);
+  const [managerNote, setManagerNote] = useState("");
+  const [placingManagerOrder, setPlacingManagerOrder] = useState(false);
   const [suppliers, setSuppliers] = useState([]);
   const [categoriesList, setCategoriesList] = useState([]);
 
@@ -1396,6 +1400,60 @@ export default function ProductsPage() {
     setOrderModalProduct(null);
     setOrderModalOffer(null);
   }, []);
+
+  const addManagerLine = useCallback((product, row) => {
+    if (!selectedClient?.id) {
+      setStatusMessage({ type: "error", text: "Спочатку оберіть клієнта." });
+      return;
+    }
+    const key = `${product.docId}|${row.supplier}`;
+    setManagerCart((prev) => {
+      const hit = prev.find((line) => line.key === key);
+      if (hit) return prev.map((line) => line.key === key ? { ...line, qty: line.qty + 1 } : line);
+      return [...prev, {
+        key,
+        docId: product.docId,
+        brand: product.brand,
+        id: product.id,
+        name: product.name,
+        supplier: row.supplier,
+        qty: 1,
+      }];
+    });
+    setManagerCartOpen(true);
+  }, [selectedClient]);
+
+  const placeManagerOrder = useCallback(async () => {
+    if (!selectedClient?.id || !managerCart.length || placingManagerOrder) return;
+    setPlacingManagerOrder(true);
+    try {
+      const call = httpsCallable(functions, "placeOrderV2");
+      const { data } = await call({
+        forClientId: selectedClient.id,
+        items: managerCart.map((line) => ({
+          docId: line.docId,
+          brand: line.brand,
+          id: line.id,
+          supplier: line.supplier,
+          qty: line.qty,
+        })),
+        note: managerNote,
+      });
+      setStatusMessage({
+        type: "success",
+        text: data?.orderNumber
+          ? `Замовлення №${data.orderNumber} для ${selectedClient.name || selectedClient.id} створено. Позначка: менеджер.`
+          : "Замовлення створено.",
+      });
+      setManagerCart([]);
+      setManagerNote("");
+      setManagerCartOpen(false);
+    } catch (e) {
+      setStatusMessage({ type: "error", text: e?.message || "Не вдалося створити замовлення" });
+    } finally {
+      setPlacingManagerOrder(false);
+    }
+  }, [selectedClient, managerCart, managerNote, placingManagerOrder]);
 
   const handleCreateOrder = useCallback(async () => {
     if (!orderModalProduct || !orderModalOffer) return;
@@ -2601,9 +2659,17 @@ export default function ProductsPage() {
                             <span className="font-semibold">{offerPriceText(row)}</span>
                             <button
                               type="button"
+                              onClick={() => addManagerLine(group.product, row)}
+                              className="rounded bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800"
+                              title="Додати в замовлення клієнта"
+                            >
+                              Клієнту
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => openOrderModal(group.product, row)}
                               className="p-1.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors"
-                              title="Створити замовлення"
+                              title="Закупівля у постачальника"
                             >
                               🛒
                             </button>
@@ -2693,9 +2759,17 @@ export default function ProductsPage() {
                         </span>
                         <span className="font-semibold text-sm">{priceText}</span>
                         <button
+                          type="button"
+                          onClick={() => addManagerLine(group.product, row)}
+                          className="rounded bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800"
+                          title="Додати в замовлення клієнта"
+                        >
+                          Клієнту
+                        </button>
+                        <button
                           onClick={() => openOrderModal(group.product, row)}
                           className="p-1.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-colors"
-                          title="Створити замовлення"
+                          title="Закупівля у постачальника"
                         >
                           🛒
                         </button>
@@ -2800,9 +2874,17 @@ export default function ProductsPage() {
                       )}
 
                       <button
+                        type="button"
+                        onClick={() => addManagerLine(group.product, row)}
+                        className="rounded bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800"
+                        title="Додати в замовлення клієнта"
+                      >
+                        Клієнту
+                      </button>
+                      <button
                         onClick={() => openOrderModal(group.product, row)}
                         className="px-2 py-1 rounded text-sm bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition-colors"
-                        title="Створити замовлення на закупку"
+                        title="Закупівля у постачальника"
                       >
                         🛒
                       </button>
@@ -2842,6 +2924,56 @@ export default function ProductsPage() {
           onStatus={(s) => setStatusMessage({ type: s.type, text: s.text || s.message })}
         />
       )}
+      {managerCart.length > 0 && !managerCartOpen ? (
+        <button
+          type="button"
+          className="fixed bottom-4 right-4 z-40 rounded-full bg-amber-500 px-4 py-3 text-sm font-semibold text-white shadow-lg"
+          onClick={() => setManagerCartOpen(true)}
+        >
+          Замовлення · {managerCart.reduce((sum, line) => sum + line.qty, 0)}
+        </button>
+      ) : null}
+      {managerCartOpen ? (
+        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
+          <button type="button" aria-label="Закрити набір" className="absolute inset-0 bg-black/40" onClick={() => setManagerCartOpen(false)} />
+          <div className="relative flex max-h-[88vh] w-full max-w-lg flex-col rounded-t-2xl bg-white shadow-xl sm:rounded-2xl">
+            <div className="flex items-center justify-between border-b px-4 py-3">
+              <div>
+                <h3 className="text-base font-semibold">Замовлення клієнта</h3>
+                <p className="text-xs text-slate-500">{selectedClient ? (selectedClient.name || selectedClient.id) : "Клієнта не обрано"}</p>
+              </div>
+              <button type="button" className="rounded-lg bg-slate-100 px-2 py-1 text-sm" onClick={() => setManagerCartOpen(false)}>Закрити</button>
+            </div>
+            <div className="min-h-0 flex-1 space-y-2 overflow-auto px-4 py-3">
+              {managerCart.map((line) => (
+                <div key={line.key} className="flex items-center gap-2 border-b border-slate-100 pb-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium">{line.brand} {line.id}</div>
+                    <div className="truncate text-xs text-slate-500">{line.name} · {line.supplier}</div>
+                  </div>
+                  <button type="button" className="h-8 w-8 rounded-lg bg-slate-100" onClick={() => setManagerCart((prev) => prev.flatMap((item) => item.key !== line.key ? [item] : item.qty > 1 ? [{ ...item, qty: item.qty - 1 }] : []))}>−</button>
+                  <span className="w-6 text-center text-sm">{line.qty}</span>
+                  <button type="button" className="h-8 w-8 rounded-lg bg-slate-100" onClick={() => setManagerCart((prev) => prev.map((item) => item.key === line.key ? { ...item, qty: item.qty + 1 } : item))}>+</button>
+                </div>
+              ))}
+              <label className="block text-xs text-slate-600">
+                Примітка
+                <textarea className="mt-1 w-full rounded-xl border px-3 py-2 text-sm" rows={2} value={managerNote} onChange={(e) => setManagerNote(e.target.value)} />
+              </label>
+            </div>
+            <div className="border-t px-4 py-3">
+              <button
+                type="button"
+                className="w-full rounded-xl bg-amber-500 py-3 text-sm font-semibold text-white disabled:opacity-50"
+                disabled={!selectedClient || placingManagerOrder || !managerCart.length}
+                onClick={placeManagerOrder}
+              >
+                {placingManagerOrder ? "Оформлюю…" : "Оформити замовлення"}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {/* Модалка створення замовлення */}
       {orderModalProduct && orderModalOffer && (
         <div className="fixed inset-0 z-50 flex items-center justify-center">

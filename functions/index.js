@@ -881,23 +881,40 @@ exports.placeOrderV2 = onCall({
   maxInstances: RATE_LIMIT_CONFIG.maxInstances,
   concurrency: RATE_LIMIT_CONFIG.concurrency
 }, async (req) => {
-  const uid = req.auth?.uid || null;
-  if (!uid) throw new HttpsError("unauthenticated", "Потрібна авторизація.");
-  const { items = [], clientRequestId, clientName, clientPhone, clientEmail, priceCategory, note } = req.data || {};
+  const authUid = req.auth?.uid || null;
+  if (!authUid) throw new HttpsError("unauthenticated", "Потрібна авторизація.");
+  const { items = [], clientRequestId, clientName: rawClientName, clientPhone: rawClientPhone, clientEmail, priceCategory, note, forClientId } = req.data || {};
+  const requestedClientId = str(forClientId || "", 128);
+  let uid = authUid;
+  let orderSource = "portal-v2";
+  let createdBy = null;
+  if (requestedClientId) {
+    if (req.auth?.token?.admin !== true) {
+      throw new HttpsError("permission-denied", "Лише адміністратор може оформити замовлення за клієнта.");
+    }
+    uid = requestedClientId;
+    orderSource = "менеджер";
+    createdBy = authUid;
+  }
   if (!Array.isArray(items) || !items.length) {
     throw new HttpsError("invalid-argument", "Кошик порожній або некоректний.");
   }
   // Категорія ціни завжди береться з серверного профілю клієнта.
   // Фронтовий priceCategory ігнорується — клієнт не може сам обрати собі ціну.
   let category = "ціна 1";
+  let managerClient = null;
   try {
     const clientRef = db.doc(`/artifacts/${APP_ID}/public/data/clients/${uid}`);
     const clientSnap = await clientRef.get();
     if (clientSnap.exists) {
-      const fromProfile = clientSnap.data()?.priceType;
+      managerClient = clientSnap.data() || {};
+      const fromProfile = managerClient.priceType;
       category = VALID_CATEGORIES.includes(fromProfile) ? fromProfile : "ціна 1";
+    } else if (orderSource === "менеджер") {
+      throw new HttpsError("not-found", "Клієнта не знайдено.");
     }
   } catch (e) {
+    if (e instanceof HttpsError) throw e;
     logger.warn("placeOrderV2: failed to load client priceType, using fallback", { uid, error: String(e && e.message || e) });
   }
 
@@ -1194,17 +1211,18 @@ exports.placeOrderV2 = onCall({
       orderNumber,
       archived: false,
       clientRequestId: lockId || null,
-      clientName: str(clientName, 200),
-      clientPhone: str(clientPhone, 50),
+      clientName: str(managerClient?.name || rawClientName, 200),
+      clientPhone: str(managerClient?.phone || rawClientPhone, 50),
       clientEmail: str(clientEmail, 200),
       note: str(note, 2000),
       createdAt: FieldValue.serverTimestamp(),
-      source: "portal-v2",
+      source: orderSource,
+      ...(createdBy ? { createdBy } : {}),
     });
   });
 
   // Бейджі перераховує onOrderCountsSync після запису документа.
-  logger.info("placeOrderV2 created", { orderId: ref.id, items: items.length, total });
+  logger.info("placeOrderV2 created", { orderId: ref.id, items: items.length, total, source: orderSource, createdBy });
   return { orderId: ref.id, orderNumber, total };
 });
 

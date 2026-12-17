@@ -224,6 +224,9 @@ function OrderProcessingModal({ order, onClose, onSaved, setStatus, selectedCurr
         <div>
             <div className="font-semibold text-lg">
               {order.clientName}
+              {order.source === "менеджер" ? (
+                <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">менеджер</span>
+              ) : null}
           </div>
           <div className="text-sm text-slate-500">
               {order.clientPhone || "—"} • {order.createdAt?.seconds
@@ -739,7 +742,12 @@ export default function OrdersPage({ setStatus: globalSetStatus, onOrderCountsCh
                 className="border-t hover:bg-slate-50 cursor-pointer"
                 onClick={() => setModalOrder({ id: o.id, ...o })}
               >
-                <td className="p-2">{o.orderNumber || o.id.slice(-6)}</td>
+                <td className="p-2">
+                  {o.orderNumber || o.id.slice(-6)}
+                  {o.source === "менеджер" ? (
+                    <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">менеджер</span>
+                  ) : null}
+                </td>
                 <td className="p-2">{o.clientName || o.clientId}</td>
                 <td className="p-2">
                   {(() => {
