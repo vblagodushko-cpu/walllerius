@@ -2465,7 +2465,14 @@ export default function ProductsPage() {
                   <option value="ціна опт">Ціна опт</option>
                 </select>
               </label>
-            <div className="ml-auto flex items-center gap-2 self-end">
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                className="min-w-[14rem] flex-1 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm"
+                placeholder="Фільтр списку: назва, артикул, вʼязкість"
+                value={listQuery}
+                onChange={(e) => setListQuery(e.target.value)}
+              />
               <div className="flex rounded-xl bg-stone-100 p-1 text-sm">
                 {["EUR", "UAH"].map((code) => (
                   <button
@@ -2478,10 +2485,10 @@ export default function ProductsPage() {
                   </button>
                 ))}
               </div>
-              <div className="inline-flex rounded-lg border border-gray-200 p-0.5 bg-gray-50">
+              <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5">
                 <button
                   type="button"
-                  className={`px-3 py-1.5 rounded-md text-sm ${
+                  className={`rounded-md px-3 py-1.5 text-sm ${
                     catalogLayout === "table" ? "bg-white text-indigo-700 shadow-sm" : "text-gray-600 hover:text-gray-900"
                   }`}
                   onClick={() => chooseCatalogLayout("table")}
@@ -2490,7 +2497,7 @@ export default function ProductsPage() {
                 </button>
                 <button
                   type="button"
-                  className={`px-3 py-1.5 rounded-md text-sm ${
+                  className={`rounded-md px-3 py-1.5 text-sm ${
                     catalogLayout === "tiles" ? "bg-white text-indigo-700 shadow-sm" : "text-gray-600 hover:text-gray-900"
                   }`}
                   onClick={() => chooseCatalogLayout("tiles")}
@@ -2498,18 +2505,7 @@ export default function ProductsPage() {
                   Плитка
                 </button>
               </div>
-              <div className="text-sm text-gray-500">
-                Показано: <b>{catalogLayout === "tiles" ? groupedRows.length : displayRows.length}</b>{" "}
-                {catalogLayout === "tiles" ? "товарів" : "рядків"}
-              </div>
             </div>
-            </div>
-            <input
-              className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm"
-              placeholder="Фільтр списку: назва, артикул, вʼязкість"
-              value={listQuery}
-              onChange={(e) => setListQuery(e.target.value)}
-            />
           </div>
 
           {catalogLayout === "tiles" && (
