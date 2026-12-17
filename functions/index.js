@@ -542,6 +542,7 @@ exports.monitorProductMasterData = onCall({ region: REGION, cors: true }, async 
     "tolerances",
     "viscosities",
     "synonyms",
+    "detailBody",
   ]);
   const selectedFields = Array.isArray(fields)
     ? fields.filter((field) => allowedFields.has(field))
@@ -565,7 +566,8 @@ exports.monitorProductMasterData = onCall({ region: REGION, cors: true }, async 
     return null;
   };
 
-  const isMissing = (field, masterData) => {
+  const isMissing = (field, masterData, detailBody = "") => {
+    if (field === "detailBody") return !str(detailBody, 500).trim();
     if (!masterData) return true;
     if (field === "masterExists") return false;
     if (field === "correctName") return !str(masterData.correctName, 500).trim();
@@ -629,25 +631,34 @@ exports.monitorProductMasterData = onCall({ region: REGION, cors: true }, async 
       productPairs.push({ spData, productDocId, productData });
     });
 
-    const masterResults = await Promise.all(
-      productPairs.map(({ productData }) =>
-        getProductMasterData(productData.brand, productData.id).catch((e) => {
-          logger.warn("monitor getProductMasterData failed", {
-            brand: productData.brand,
-            id: productData.id,
-            error: String(e.message || e),
-          });
-          return null;
-        })
-      )
-    );
+    const wantDetail = selectedFields.includes("detailBody");
+    const [masterResults, detailBodies] = await Promise.all([
+      Promise.all(
+        productPairs.map(({ productData }) =>
+          getProductMasterData(productData.brand, productData.id).catch((e) => {
+            logger.warn("monitor getProductMasterData failed", {
+              brand: productData.brand,
+              id: productData.id,
+              error: String(e.message || e),
+            });
+            return null;
+          })
+        )
+      ),
+      wantDetail
+        ? Promise.all(productPairs.map(async ({ productDocId }) => {
+          const snap = await productsCol.doc(productDocId).collection("details").doc("main").get();
+          return snap.exists ? str(snap.data()?.body, 500) : "";
+        }))
+        : Promise.resolve(productPairs.map(() => "")),
+    ]);
 
     for (let idx = 0; idx < productPairs.length; idx++) {
       if (rows.length >= cleanPageSize) break;
 
       const { spData, productDocId, productData } = productPairs[idx];
       const masterData = masterResults[idx] || null;
-      const missingFields = selectedFields.filter((field) => isMissing(field, masterData));
+      const missingFields = selectedFields.filter((field) => isMissing(field, masterData, detailBodies[idx]));
       if (!missingFields.length) continue;
 
       const offer = Array.isArray(productData.offers)

@@ -80,6 +80,7 @@ const MASTER_FIELD_OPTIONS = [
   { key: "tolerances", label: "Допуски" },
   { key: "viscosities", label: "В'язкість" },
   { key: "synonyms", label: "Синоніми" },
+  { key: "detailBody", label: "Опис" },
 ];
 const MASTER_FIELD_LABELS = Object.fromEntries(
   MASTER_FIELD_OPTIONS.map((field) => [field.key, field.label])
