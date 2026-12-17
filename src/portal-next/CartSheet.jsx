@@ -75,15 +75,15 @@ export default function CartSheet({
             );
           })}
         </div>
-        <div className="border-t border-stone-200 px-4 py-3">
-          <label className="block text-sm text-stone-600">
-            Примітка для менеджера
+        <div className="border-t border-stone-200 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <label className="block text-sm font-medium text-stone-800">
+            Примітка до замовлення
             <textarea
               value={note}
               onChange={(e) => setNote(e.target.value.slice(0, 2000))}
-              rows={2}
-              placeholder="Доставка, контакт, побажання"
-              className="mt-1 w-full rounded-xl border border-stone-200 px-3 py-2 text-sm outline-none focus:border-indigo-400"
+              rows={3}
+              placeholder="Напишіть побажання до цього замовлення"
+              className="mt-1 w-full rounded-xl border border-stone-300 px-3 py-2 text-sm outline-none focus:border-indigo-500"
             />
           </label>
           {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}

@@ -233,6 +233,9 @@ function OrderProcessingModal({ order, onClose, onSaved, setStatus, selectedCurr
               ? new Date(order.createdAt.seconds * 1000).toLocaleString()
               : "—"}
           </div>
+          {order.note ? (
+            <p className="mt-2 max-w-xl rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-950">Примітка: {order.note}</p>
+          ) : null}
         </div>
 
           {/* Перемикач валют */}
@@ -748,7 +751,10 @@ export default function OrdersPage({ setStatus: globalSetStatus, onOrderCountsCh
                     <span className="ml-2 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">менеджер</span>
                   ) : null}
                 </td>
-                <td className="p-2">{o.clientName || o.clientId}</td>
+                <td className="p-2">
+                  <div>{o.clientName || o.clientId}</div>
+                  {o.note ? <div className="mt-0.5 max-w-xs truncate text-xs text-amber-800" title={o.note}>Примітка: {o.note}</div> : null}
+                </td>
                 <td className="p-2">
                   {(() => {
                     let total = o.total || 0;

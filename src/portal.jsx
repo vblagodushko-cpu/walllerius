@@ -236,6 +236,7 @@ function Toast({ message, onClose, onViewCart }) {
 /** Cart drawer */
 function CartDrawer({ open, onClose, items, onChangeQty, onRemove, onPlaceOrder, placing, selectedCurrency = 'EUR', uahRate = null }) {
   const currencySymbol = selectedCurrency === 'EUR' ? '€' : '₴';
+  const [note, setNote] = useState('');
   
   // Конвертуємо ціни при відображенні
   const getDisplayPrice = (basePriceEUR) => {
@@ -302,13 +303,23 @@ function CartDrawer({ open, onClose, items, onChangeQty, onRemove, onPlaceOrder,
         )}
 
         <div className="mt-4 border-t pt-3">
+          <label className="mb-3 block text-sm font-medium text-gray-800">
+            Примітка до замовлення
+            <textarea
+              value={note}
+              onChange={(e) => setNote(e.target.value.slice(0, 2000))}
+              rows={2}
+              placeholder="Напишіть побажання до цього замовлення"
+              className="mt-1 w-full rounded-xl border border-gray-300 px-3 py-2 text-sm"
+            />
+          </label>
           <div className="flex items-center justify-between text-lg">
             <span>Разом:</span>
             <b>{total.toFixed(2)} {currencySymbol}</b></div>
           <button
             className="mt-3 w-full px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-60"
             disabled={items.length === 0 || placing}
-            onClick={() => onPlaceOrder(items, total)}
+            onClick={() => onPlaceOrder(items, total, note)}
           >{placing ? 'Відправлення…' : 'Оформити замовлення'}</button>
         </div>
       </div>
@@ -1118,7 +1129,7 @@ function PortalApp() {
     // ВИДАЛЕНО: setIsCartVisible(true); - тепер кошик відкривається тільки вручну
   };
 
-  const handlePlaceOrder = async (cartItems, orderTotal) => {
+  const handlePlaceOrder = async (cartItems, orderTotal, note) => {
     if (!user) return;
     if (cartItems.length === 0) { alert('Ваш кошик порожній!'); return; }
 
@@ -1161,6 +1172,7 @@ function PortalApp() {
         clientEmail: user?.email ?? null,
         // Передаємо категорію ціни клієнта, щоб бекенд коректно застосував політику
         priceCategory: safeClient.priceType || 'ціна 1',
+        note: String(note || '').trim(),
       };
       await call(payload);
       setCart([]); setIsCartVisible(false);
