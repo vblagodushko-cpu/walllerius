@@ -1818,9 +1818,8 @@ export default function ProductsPage() {
   return (
     <div className="bg-white rounded-2xl shadow p-3 sm:p-4">
       <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center">
-        <h2 className="text-xl font-semibold">Товари</h2>
-        <Tabs items={tabsItems} value={activeTab} onChange={setActiveTab} />
-        <div className="w-full max-w-md lg:ml-auto">
+        <h2 className="shrink-0 text-xl font-semibold">Товари</h2>
+        <div className="min-w-0 flex-1">
           <MasterSearchBox
             value={smartQuery}
             onChange={setSmartQuery}
@@ -1830,6 +1829,9 @@ export default function ProductsPage() {
             showReset={Boolean(smartQuery)}
             onReset={() => setSmartQuery("")}
           />
+        </div>
+        <div className="shrink-0">
+          <Tabs items={tabsItems} value={activeTab} onChange={setActiveTab} />
         </div>
       </div>
       
