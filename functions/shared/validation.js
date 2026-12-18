@@ -60,7 +60,7 @@ const orderSchema = Joi.object({
  */
 const clientSchema = Joi.object({
   name: Joi.string().required().trim().min(1).max(200),
-  phone: Joi.string().pattern(/^0\d{9}$/).required(),
+  phone: Joi.string().pattern(/^0\d{9,10}$/).required(),
   email: Joi.string().email().optional(),
   address: Joi.string().max(500).default(""),
   code: Joi.string().max(50).optional()
@@ -72,7 +72,7 @@ const clientSchema = Joi.object({
  */
 const clientAuthSchema = Joi.object({
   password: Joi.string().required().min(6).max(200),
-  phone: Joi.string().pattern(/^0\d{9}$/).optional(),
+  phone: Joi.string().pattern(/^0\d{9,10}$/).optional(),
   clientId: Joi.string().max(128).optional()
 }).or('phone', 'clientId');
 
@@ -104,8 +104,8 @@ const createClientSchema = Joi.object({
     'string.pattern.base': 'ID клієнта може містити лише літери та цифри.'
   }),
   name: Joi.string().required().trim().min(1).max(200),
-  phone: Joi.string().pattern(/^0\d{9}$/, { name: 'phone' }).required().messages({
-    'string.pattern.base': 'Телефон має бути у форматі 0XXXXXXXXX (10 цифр, починається з 0).'
+  phone: Joi.string().pattern(/^0\d{9,10}$/, { name: 'phone' }).required().messages({
+    'string.pattern.base': 'Телефон має бути українським номером, наприклад 0986044803 або 09860448003.'
   }),
   email: Joi.string().email().optional().allow("", null).max(200),
   address: Joi.string().optional().allow("", null).max(500),
@@ -120,8 +120,8 @@ const createClientSchema = Joi.object({
 const updateClientSchema = Joi.object({
   clientId: Joi.string().required().trim().min(1).max(128),
   name: Joi.string().trim().min(1).max(200).optional(),
-  phone: Joi.string().pattern(/^0\d{9}$/, { name: 'phone' }).optional().messages({
-    'string.pattern.base': 'Телефон має бути у форматі 0XXXXXXXXX (10 цифр, починається з 0).'
+  phone: Joi.string().pattern(/^0\d{9,10}$/, { name: 'phone' }).optional().messages({
+    'string.pattern.base': 'Телефон має бути українським номером, наприклад 0986044803 або 09860448003.'
   }),
   email: Joi.string().email().optional().allow("", null).max(200),
   address: Joi.string().optional().allow("", null).max(500),
@@ -183,8 +183,8 @@ const pricingRulesSchema = Joi.object({
  * Used in: submitRegistrationRequest
  */
 const registrationRequestSchema = Joi.object({
-  phone: Joi.string().pattern(/^0\d{9}$/, { name: 'phone' }).required().messages({
-    'string.pattern.base': 'Телефон має бути у форматі 0XXXXXXXXX (10 цифр, починається з 0).'
+  phone: Joi.string().pattern(/^0\d{9,10}$/, { name: 'phone' }).required().messages({
+    'string.pattern.base': 'Телефон має бути українським номером, наприклад 0986044803 або 09860448003.'
   }),
   name: Joi.string().trim().min(1).max(200).optional(),
   email: Joi.string().email().optional().allow("").max(200)
@@ -195,8 +195,8 @@ const registrationRequestSchema = Joi.object({
  * Used in: submitPasswordResetRequest
  */
 const passwordResetRequestSchema = Joi.object({
-  phone: Joi.string().pattern(/^0\d{9}$/, { name: 'phone' }).required().messages({
-    'string.pattern.base': 'Телефон має бути у форматі 0XXXXXXXXX (10 цифр, починається з 0).'
+  phone: Joi.string().pattern(/^0\d{9,10}$/, { name: 'phone' }).required().messages({
+    'string.pattern.base': 'Телефон має бути українським номером, наприклад 0986044803 або 09860448003.'
   })
 });
 
@@ -215,7 +215,7 @@ function normalizeUaPhone(value) {
   if (digits.startsWith("380")) digits = `0${digits.slice(3)}`;
   else if (digits.startsWith("38")) digits = `0${digits.slice(2)}`;
   if (digits.length === 9) digits = `0${digits}`;
-  if (digits.length !== 10 || digits[0] !== "0") return "";
+  if ((digits.length !== 10 && digits.length !== 11) || digits[0] !== "0") return "";
   return digits;
 }
 

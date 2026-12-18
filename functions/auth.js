@@ -4,7 +4,7 @@ const { onCall, HttpsError } = require("firebase-functions/v2/https");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
 const bcrypt = require("bcryptjs");
-const { schemas, validateData } = require("./shared/validation");
+const { schemas, validateData, normalizeUaPhone } = require("./shared/validation");
 
 const db = getFirestore();
 const auth = getAuth();
@@ -74,7 +74,9 @@ exports.clientLogin = onCall({
   concurrency: 10
 }, async (req) => {
   // Validate and clean input data
-  const validatedData = validateData(schemas.clientAuth, req.data, "Client login");
+  const loginPayload = { ...(req.data || {}) };
+  if (loginPayload.phone != null) loginPayload.phone = normalizeUaPhone(loginPayload.phone);
+  const validatedData = validateData(schemas.clientAuth, loginPayload, "Client login");
   const { password, phone, clientId: rawClientId } = validatedData;
 
   // нормалізація під формат 050xxxxxxx
@@ -83,7 +85,7 @@ exports.clientLogin = onCall({
     if (d.startsWith("380")) d = "0" + d.slice(3);
     else if (d.startsWith("38")) d = "0" + d.slice(2);
     if (d.length === 9) d = "0" + d;          // наприклад 501234567 -> 0501234567
-    if (d.length !== 10 || d[0] !== "0") return null;
+    if ((d.length !== 10 && d.length !== 11) || d[0] !== "0") return null;
     return d;
   };
 
