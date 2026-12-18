@@ -22,8 +22,7 @@ function EditClientModal({ client, onClose, onSaved }) {
 
   const priceTypes = ["роздріб", "ціна 1", "ціна 2", "ціна 3", "ціна опт"];
 
-  const save = async (e) => {
-    e.preventDefault();
+  const save = async () => {
     setSaving(true);
     setError(null);
     try {
@@ -53,7 +52,7 @@ function EditClientModal({ client, onClose, onSaved }) {
           <button onClick={onClose} className="text-2xl text-slate-500" aria-label="close">×</button>
         </div>
         <div className="p-6">
-          <form onSubmit={save} autoComplete="off" className="space-y-4">
+          <div className="space-y-4">
             {error && (
               <div className="p-3 bg-red-100 text-red-700 rounded-lg text-sm">{error}</div>
             )}
@@ -74,7 +73,7 @@ function EditClientModal({ client, onClose, onSaved }) {
               <input
                 type="text"
                 name="edit-client-phone"
-                autoComplete="off"
+                autoComplete="one-time-code"
                 inputMode="numeric"
                 className="w-full p-2 border rounded-lg"
                 value={phone}
@@ -88,7 +87,7 @@ function EditClientModal({ client, onClose, onSaved }) {
               <input
                 type="text"
                 name="client-mail-field"
-                autoComplete="off"
+                autoComplete="one-time-code"
                 inputMode="email"
                 className="w-full p-2 border rounded-lg"
                 value={email}
@@ -101,7 +100,7 @@ function EditClientModal({ client, onClose, onSaved }) {
               <label className="block text-sm font-medium mb-1">Адреса</label>
               <textarea
                 name="edit-client-address"
-                autoComplete="off"
+                autoComplete="one-time-code"
                 className="w-full p-2 border rounded-lg"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
@@ -132,14 +131,15 @@ function EditClientModal({ client, onClose, onSaved }) {
                 Скасувати
               </button>
               <button
-                type="submit"
+                type="button"
+                onClick={save}
                 disabled={saving}
                 className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
               >
                 {saving ? "Збереження..." : "Зберегти"}
               </button>
             </div>
-          </form>
+          </div>
         </div>
       </div>
     </div>
@@ -164,8 +164,7 @@ function SetPasswordModal({ client, onClose }) {
 Рекомендуємо змінити пароль після першого входу.
 З питань звертайтесь за телефоном: +380503727044 Валерій`;
 
-  const handleSave = async (e) => {
-    e.preventDefault();
+  const handleSave = async () => {
     setError(null);
     
     if (!password || password.length < 4) {
@@ -212,7 +211,7 @@ function SetPasswordModal({ client, onClose }) {
           )}
           
           {!saved ? (
-            <form onSubmit={handleSave} className="space-y-4">
+            <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium mb-1">Новий пароль</label>
                 <input
@@ -226,13 +225,14 @@ function SetPasswordModal({ client, onClose }) {
               </div>
               
               <button
-                type="submit"
+                type="button"
+                onClick={handleSave}
                 disabled={saving || !password}
                 className="w-full px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
               >
                 {saving ? "Збереження..." : "Зберегти пароль"}
               </button>
-            </form>
+            </div>
           ) : (
             <div className="p-3 bg-green-100 text-green-700 rounded-lg text-sm">
               ✓ Пароль успішно встановлено
@@ -295,8 +295,7 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
     return null;
   };
 
-  const save = async (e) => {
-    e.preventDefault();
+  const save = async () => {
     const validationError = validate();
     if (validationError) { setError(validationError); return; }
 
@@ -330,7 +329,7 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
           <button onClick={onClose} className="text-2xl text-slate-500 hover:text-slate-700" aria-label="close">×</button>
         </div>
         <div className="p-6">
-          <form onSubmit={save} autoComplete="off" className="space-y-4">
+          <div className="space-y-4">
             {error && (
               <div className="p-3 bg-red-100 text-red-700 rounded-lg text-sm">{error}</div>
             )}
@@ -343,7 +342,7 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
               <input
                 type="text"
                 name="ukrsklad-client-code"
-                autoComplete="off"
+                autoComplete="one-time-code"
                 className="w-full p-2 border rounded-lg"
                 value={id}
                 onChange={(e) => setId(e.target.value)}
@@ -359,7 +358,7 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
               <input
                 type="text"
                 name="client-org-title"
-                autoComplete="off"
+                autoComplete="one-time-code"
                 className="w-full p-2 border rounded-lg"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -374,7 +373,7 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
               <input
                 type="text"
                 name="new-client-phone"
-                autoComplete="off"
+                autoComplete="one-time-code"
                 inputMode="numeric"
                 className="w-full p-2 border rounded-lg"
                 value={phone}
@@ -389,7 +388,7 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
               </label>
               <textarea
                 name="new-client-address"
-                autoComplete="off"
+                autoComplete="one-time-code"
                 className="w-full p-2 border rounded-lg"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
@@ -418,7 +417,7 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
               <input
                 type="text"
                 name="client-mail-field"
-                autoComplete="off"
+                autoComplete="one-time-code"
                 inputMode="email"
                 className="w-full p-2 border rounded-lg"
                 value={email}
@@ -435,7 +434,7 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
               <input
                 type="text"
                 name="client-portal-secret"
-                autoComplete="new-password"
+                autoComplete="one-time-code"
                 className="w-full p-2 border rounded-lg font-mono"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -452,14 +451,15 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
                 Скасувати
               </button>
               <button
-                type="submit"
+                type="button"
+                onClick={save}
                 disabled={saving}
                 className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
               >
                 {saving ? "Збереження..." : "Створити клієнта"}
               </button>
             </div>
-          </form>
+          </div>
         </div>
       </div>
     </div>
