@@ -471,16 +471,60 @@ function money(value) {
   return Number(value || 0).toLocaleString("uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+const RECEIVABLES_CACHE_KEY = "adminReceivablesCache:v1";
+
+function kyivDay(ms) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Kyiv",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date(ms));
+}
+
+function kyivTime(ms) {
+  return new Date(ms).toLocaleTimeString("uk-UA", {
+    timeZone: "Europe/Kyiv",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function readReceivablesCache() {
+  try {
+    const data = JSON.parse(localStorage.getItem(RECEIVABLES_CACHE_KEY) || "null");
+    if (!data || !Array.isArray(data.rows) || typeof data.fetchedAt !== "number") return null;
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function todayReceivablesCache() {
+  const cached = readReceivablesCache();
+  if (!cached || kyivDay(cached.fetchedAt) !== kyivDay(Date.now())) return null;
+  return cached;
+}
+
+function writeReceivablesCache(payload) {
+  try {
+    localStorage.setItem(RECEIVABLES_CACHE_KEY, JSON.stringify(payload));
+  } catch {
+    // браузер може відхилити запис; таблиця все одно покаже свіжі дані
+  }
+}
+
 function ReceivablesTab() {
-  const [rows, setRows] = useState([]);
-  const [totals, setTotals] = useState({});
-  const [loading, setLoading] = useState(true);
+  const [cache, setCache] = useState(todayReceivablesCache);
+  const [loading, setLoading] = useState(!cache);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [opened, setOpened] = useState(null);
   const [sortKey, setSortKey] = useState("UAH");
   const [sortDir, setSortDir] = useState("desc");
   const clientSearch = useClientSearch({ debounceMs: 300, maxResults: null, autoLoad: true });
+  const rows = cache?.rows || [];
+  const totals = cache?.totals || {};
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -488,8 +532,13 @@ function ReceivablesTab() {
     try {
       const call = httpsCallable(functions, "listClientReceivables");
       const { data } = await call({});
-      setRows(Array.isArray(data?.rows) ? data.rows : []);
-      setTotals(data?.totals || {});
+      const next = {
+        fetchedAt: Date.now(),
+        rows: Array.isArray(data?.rows) ? data.rows : [],
+        totals: data?.totals || {},
+      };
+      writeReceivablesCache(next);
+      setCache(next);
     } catch (e) {
       setError(e?.message || "Не вдалося прочитати борги");
     } finally {
@@ -497,7 +546,9 @@ function ReceivablesTab() {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!cache) load();
+  }, [cache, load]);
 
   const balanceById = new Map(rows.map((row) => [row.clientId, row]));
   const q = query.trim().toLowerCase();
@@ -557,6 +608,9 @@ function ReceivablesTab() {
         <button type="button" className="rounded-xl bg-slate-100 px-3 py-2 text-sm" onClick={load} disabled={loading}>
           {loading ? "Читаю…" : "Оновити"}
         </button>
+        {cache?.fetchedAt ? (
+          <span className="self-center text-xs text-slate-500">знімок о {kyivTime(cache.fetchedAt)}</span>
+        ) : null}
       </div>
       {error ? <p className="mb-3 text-sm text-red-700">{error}</p> : null}
       <div className="overflow-x-auto">
