@@ -478,6 +478,8 @@ function ReceivablesTab() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [opened, setOpened] = useState(null);
+  const [sortKey, setSortKey] = useState("UAH");
+  const [sortDir, setSortDir] = useState("desc");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -502,6 +504,20 @@ function ReceivablesTab() {
     if (!q) return true;
     return [row.name, row.phone, row.clientId].some((part) => String(part || "").toLowerCase().includes(q));
   });
+  const sorted = [...visible].sort((a, b) => {
+    const diff = Number(b.owed?.[sortKey] || 0) - Number(a.owed?.[sortKey] || 0);
+    const signed = sortDir === "desc" ? diff : -diff;
+    if (signed) return signed;
+    return String(a.name || a.clientId).localeCompare(String(b.name || b.clientId), "uk");
+  });
+  const sortMark = (key) => (sortKey === key ? (sortDir === "desc" ? " ↓" : " ↑") : "");
+  const toggleSort = (key) => {
+    if (sortKey === key) setSortDir((dir) => (dir === "desc" ? "asc" : "desc"));
+    else {
+      setSortKey(key);
+      setSortDir("desc");
+    }
+  };
 
   return (
     <div className="bg-white rounded-2xl shadow p-3 sm:p-4">
@@ -532,13 +548,17 @@ function ReceivablesTab() {
             <tr>
               <th className="p-2">Клієнт</th>
               <th className="p-2">Телефон</th>
-              <th className="p-2 text-right">Борг UAH</th>
-              <th className="p-2 text-right">Борг EUR</th>
+              <th className="p-2 text-right">
+                <button type="button" className="font-medium" onClick={() => toggleSort("UAH")}>Борг UAH{sortMark("UAH")}</button>
+              </th>
+              <th className="p-2 text-right">
+                <button type="button" className="font-medium" onClick={() => toggleSort("EUR")}>Борг EUR{sortMark("EUR")}</button>
+              </th>
               <th className="p-2">Оновлено</th>
             </tr>
           </thead>
           <tbody>
-            {visible.map((row) => (
+            {sorted.map((row) => (
               <tr
                 key={row.clientId}
                 className="cursor-pointer border-t hover:bg-slate-50"
