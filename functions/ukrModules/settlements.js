@@ -39,6 +39,7 @@ const ledgerItem = Joi.object({
 const payloadSchema = Joi.array().items(ledgerItem).max(500);
 
 const BATCH = 400;
+const CURRENCIES = ["EUR", "USD", "UAH"];
 
 function noonUtc(isoDate) {
   const [y, m, d] = isoDate.split("-").map(Number);
@@ -116,8 +117,54 @@ async function applyLedger(it, totals) {
   }
 }
 
+async function dropMovedCopies(items, totals) {
+  const winner = new Map();
+  const balanceSent = new Set();
+  for (const it of items) {
+    if (it.balance !== undefined) balanceSent.add(`${it.clientId}|${it.currency}`);
+    for (const op of it.upserts || []) winner.set(`${it.clientId}|${op.key}`, it.currency);
+  }
+  const ops = [];
+  const balanceDelta = new Map();
+  for (const [id, currency] of winner) {
+    const splitAt = id.indexOf("|");
+    const clientId = id.slice(0, splitAt);
+    const key = id.slice(splitAt + 1);
+    const base = db.collection(`/artifacts/${APP_ID}/public/data/settlements`).doc(clientId);
+    for (const other of CURRENCIES) {
+      if (other === currency) continue;
+      const ref = base.collection(`ledger-${other}`).doc(key);
+      const snap = await ref.get();
+      if (!snap.exists) continue;
+      const delta = Number(snap.data()?.delta || 0);
+      ops.push((b) => b.delete(ref));
+      const balKey = `${clientId}|${other}`;
+      const acc = balanceDelta.get(balKey) || { delta: 0, count: 0 };
+      acc.delta += delta;
+      acc.count += 1;
+      balanceDelta.set(balKey, acc);
+      totals.moved += 1;
+    }
+  }
+  await commitOps(ops);
+  for (const [balKey, acc] of balanceDelta) {
+    const splitAt = balKey.indexOf("|");
+    const clientId = balKey.slice(0, splitAt);
+    const currency = balKey.slice(splitAt + 1);
+    const ref = db.collection(`/artifacts/${APP_ID}/public/data/settlements`).doc(clientId).collection("balances").doc(currency);
+    const snap = await ref.get();
+    if (!snap.exists || balanceSent.has(`${clientId}|${currency}`)) continue;
+    const balance = Number(snap.data().balance || 0) - acc.delta;
+    const count = Math.max(0, Number(snap.data().count || 0) - acc.count);
+    await ref.set(
+      { balance, count, lastImportedAt: FieldValue.serverTimestamp() },
+      { merge: true }
+    );
+  }
+}
+
 async function apply(items) {
-  const totals = { ledgers: items.length, upserted: 0, deleted: 0, orphans: 0, balances: 0 };
+  const totals = { ledgers: items.length, upserted: 0, deleted: 0, orphans: 0, balances: 0, moved: 0 };
   const CONCURRENCY = 4;
   // Частини одного журналу мають іти по порядку - групуємо по ключу (клієнт|валюта)
   const byLedger = new Map();
@@ -147,6 +194,7 @@ async function apply(items) {
     });
   }
   if (failed > 0) throw new Error(`settlements: ${failed} ledger(s) failed`);
+  await dropMovedCopies(items, totals);
   return totals;
 }
 
