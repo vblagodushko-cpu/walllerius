@@ -209,6 +209,16 @@ const featuredProductSchema = Joi.object({
   id: Joi.string().required().trim().min(1).max(50)
 });
 
+/** 050…, +380…, 380…, пробіли й дефіси → 0XXXXXXXXX. Інакше порожній рядок. */
+function normalizeUaPhone(value) {
+  let digits = String(value || "").replace(/\D/g, "");
+  if (digits.startsWith("380")) digits = `0${digits.slice(3)}`;
+  else if (digits.startsWith("38")) digits = `0${digits.slice(2)}`;
+  if (digits.length === 9) digits = `0${digits}`;
+  if (digits.length !== 10 || digits[0] !== "0") return "";
+  return digits;
+}
+
 // ===== UTILITY FUNCTIONS =====
 
 /**
@@ -289,6 +299,7 @@ function validateArray(itemSchema, items, context = "Items") {
 // ===== EXPORTS =====
 
 module.exports = {
+  normalizeUaPhone,
   // Schemas
   schemas: {
     product: productSchema,

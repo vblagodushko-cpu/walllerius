@@ -8,6 +8,15 @@ import { useClientSearch } from "../hooks/useClientSearch.js";
 
 const appId = import.meta.env.VITE_PROJECT_ID || "embryo-project";
 const PAGE = 50;
+
+function normalizeUaPhone(value) {
+  let digits = String(value || "").replace(/\D/g, "");
+  if (digits.startsWith("380")) digits = `0${digits.slice(3)}`;
+  else if (digits.startsWith("38")) digits = `0${digits.slice(2)}`;
+  if (digits.length === 9) digits = `0${digits}`;
+  if (digits.length !== 10 || digits[0] !== "0") return "";
+  return digits;
+}
 const CLIENTS_PATH = `/artifacts/${appId}/public/data/clients`;
 
 /** Модалка редагування клієнта */
@@ -31,7 +40,7 @@ function EditClientModal({ client, onClose, onSaved }) {
       await updateClient({
         clientId: client.id,
         name: name.trim() || undefined,
-        phone: phone.trim() || undefined,
+        phone: normalizeUaPhone(phone) || undefined,
         email: email.trim() || undefined,
         address: address.trim() || undefined,
         priceType: priceType || undefined
@@ -76,7 +85,7 @@ function EditClientModal({ client, onClose, onSaved }) {
                 className="w-full p-2 border rounded-lg"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="0XXXXXXXXX"
+                placeholder="0501234567 або +380501234567"
               />
             </div>
 
@@ -278,7 +287,7 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
     if (!/^[a-zA-Z0-9]+$/.test(id.trim())) return "ID може містити лише латиницю та цифри";
     if (!name.trim()) return "Назва обов'язкова";
     if (!phone.trim()) return "Телефон обов'язковий";
-    if (!/^0\d{9}$/.test(phone.trim())) return "Телефон має бути у форматі 0XXXXXXXXX (10 цифр)";
+    if (!normalizeUaPhone(phone)) return "Телефон має бути українським: 0501234567, +380501234567 або 380501234567";
     if (!address.trim()) return "Адреса обов'язкова";
     if (password && password.length < 6) return "Пароль має бути не менше 6 символів";
     return null;
@@ -296,7 +305,7 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
       await createClient({
         id: id.trim(),
         name: name.trim(),
-        phone: phone.trim(),
+        phone: normalizeUaPhone(phone),
         email: email.trim() || undefined,
         address: address.trim(),
         priceType,
@@ -361,7 +370,7 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
                 className="w-full p-2 border rounded-lg"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="0XXXXXXXXX"
+                placeholder="0501234567 або +380501234567"
               />
             </div>
 

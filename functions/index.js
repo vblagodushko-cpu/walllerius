@@ -1743,7 +1743,7 @@ function parseSettlementsNumber(str) {
 }
 
 /* --------------------------- Client Management --------------------------- */
-const { schemas, validateData } = require("./shared/validation");
+const { schemas, validateData, normalizeUaPhone } = require("./shared/validation");
 const bcrypt = require("bcryptjs");
 
 const isAdminReq = (req) => (req?.auth?.token || {}).admin === true;
@@ -1782,7 +1782,9 @@ async function setClientPasswordHelper(clientId, password) {
 exports.createClient = onCall({ region: REGION, cors: true }, async (request) => {
   if (!isAdminReq(request)) throw new HttpsError("permission-denied", "Потрібен адмін-доступ.");
   
-  const { id, name, phone, email, address, priceType, password } = validateData(schemas.createClient, request.data, "Client creation");
+  const payload = { ...(request.data || {}) };
+  if (payload.phone != null) payload.phone = normalizeUaPhone(payload.phone);
+  const { id, name, phone, email, address, priceType, password } = validateData(schemas.createClient, payload, "Client creation");
 
   // Перевірка унікальності ID
   const existingClient = await db.doc(`/artifacts/${APP_ID}/public/data/clients/${id}`).get();
@@ -1815,7 +1817,9 @@ exports.createClient = onCall({ region: REGION, cors: true }, async (request) =>
 exports.updateClient = onCall({ region: REGION, cors: true }, async (request) => {
   if (!isAdminReq(request)) throw new HttpsError("permission-denied", "Потрібен адмін-доступ.");
   
-  const { clientId, name, phone, email, address, priceType, password } = validateData(schemas.updateClient, request.data, "Client update");
+  const payload = { ...(request.data || {}) };
+  if (payload.phone != null) payload.phone = normalizeUaPhone(payload.phone);
+  const { clientId, name, phone, email, address, priceType, password } = validateData(schemas.updateClient, payload, "Client update");
 
   const clientRef = db.doc(`/artifacts/${APP_ID}/public/data/clients/${clientId}`);
   const clientSnap = await clientRef.get();
