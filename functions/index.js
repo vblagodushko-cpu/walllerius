@@ -1738,26 +1738,23 @@ exports.listClientReceivables = onCall({ region: REGION, cors: true }, async (re
     return null;
   };
 
-  const clientsSnap = await db.collection(`/artifacts/${APP_ID}/public/data/settlements`).get();
+  const balanceSnap = await db.collectionGroup("balances").get();
   const byClient = new Map();
-  const clientDocs = clientsSnap.docs;
-  for (let i = 0; i < clientDocs.length; i += 20) {
-    const chunk = clientDocs.slice(i, i + 20);
-    const balanceSnaps = await Promise.all(chunk.map((clientDoc) => clientDoc.ref.collection("balances").get()));
-    balanceSnaps.forEach((balanceSnap, index) => {
-      const clientId = chunk[index].id;
-      balanceSnap.docs.forEach((docSnap) => {
-        const data = docSnap.data() || {};
-        const currency = String(data.currency || docSnap.id || "").toUpperCase();
-        if (!currency) return;
-        const row = byClient.get(clientId) || { clientId, balances: {}, updatedAt: null };
-        row.balances[currency] = Number(data.balance || 0);
-        const updated = toMillis(data.lastImportedAt);
-        if (updated && (!row.updatedAt || updated > row.updatedAt)) row.updatedAt = updated;
-        byClient.set(clientId, row);
-      });
-    });
-  }
+  balanceSnap.docs.forEach((docSnap) => {
+    const path = docSnap.ref.path;
+    if (!path.includes(`/artifacts/${APP_ID}/public/data/settlements/`)) return;
+    if (docSnap.ref.parent.id !== "balances") return;
+    const clientId = docSnap.ref.parent.parent?.id;
+    if (!clientId) return;
+    const data = docSnap.data() || {};
+    const currency = String(data.currency || docSnap.id || "").toUpperCase();
+    if (!currency) return;
+    const row = byClient.get(clientId) || { clientId, balances: {}, updatedAt: null };
+    row.balances[currency] = Number(data.balance || 0);
+    const updated = toMillis(data.lastImportedAt);
+    if (updated && (!row.updatedAt || updated > row.updatedAt)) row.updatedAt = updated;
+    byClient.set(clientId, row);
+  });
 
   const ids = [...byClient.keys()];
   const names = new Map();
@@ -1804,8 +1801,8 @@ exports.listClientReceivables = onCall({ region: REGION, cors: true }, async (re
     });
   });
 
-  logger.info("listClientReceivables", { uid: request.auth.uid, clients: rows.length, settlementDocs: clientDocs.length });
-  return { rows, totals, scanned: clientDocs.length };
+  logger.info("listClientReceivables", { uid: request.auth.uid, clients: rows.length, balances: balanceSnap.size });
+  return { rows, totals, scanned: balanceSnap.size };
 });
 
 // Допоміжна функція для парсингу дати (як у settlements.js)
