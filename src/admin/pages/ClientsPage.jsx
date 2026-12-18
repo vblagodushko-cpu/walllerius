@@ -147,14 +147,11 @@ function SetPasswordModal({ client, onClose }) {
   const [copied, setCopied] = useState(false);
 
   // Текст для копіювання
-  const messageText = `🔑 Ваш доступ до порталу Olimp Auto (масла та технічні рідини)
-
-🌐 Сайт: oil.olimp-auto.biz
-👤 Логін: ${client?.phone || ""}
-🔐 Пароль: ${password}
-
-Рекомендуємо змінити пароль після першого входу.
-З питань звертайтесь за телефоном: +380503727044 Валерій`;
+  const messageText = `Ваш доступ до порталу Olimp Auto
+Сайт: oil.olimp-auto.biz
+Логін: ${client?.phone || ""}
+Пароль: ${password}
+Пароль за бажанням змінюється в меню Профіль.`;
 
   const handleSave = async (e) => {
     e.preventDefault();
