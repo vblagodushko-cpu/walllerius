@@ -480,6 +480,7 @@ function ReceivablesTab() {
   const [opened, setOpened] = useState(null);
   const [sortKey, setSortKey] = useState("UAH");
   const [sortDir, setSortDir] = useState("desc");
+  const clientSearch = useClientSearch({ debounceMs: 300, maxResults: null, autoLoad: true });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -487,8 +488,7 @@ function ReceivablesTab() {
     try {
       const call = httpsCallable(functions, "listClientReceivables");
       const { data } = await call({});
-      const debtors = (Array.isArray(data?.rows) ? data.rows : []).filter((row) => Object.keys(row.owed || {}).length);
-      setRows(debtors);
+      setRows(Array.isArray(data?.rows) ? data.rows : []);
       setTotals(data?.totals || {});
     } catch (e) {
       setError(e?.message || "Не вдалося прочитати борги");
@@ -499,11 +499,28 @@ function ReceivablesTab() {
 
   useEffect(() => { load(); }, [load]);
 
-  const visible = rows.filter((row) => {
-    const q = query.trim().toLowerCase();
-    if (!q) return true;
-    return [row.name, row.phone, row.clientId].some((part) => String(part || "").toLowerCase().includes(q));
-  });
+  const balanceById = new Map(rows.map((row) => [row.clientId, row]));
+  const q = query.trim().toLowerCase();
+  const digits = query.replace(/\D/g, "");
+  const debtors = rows.filter((row) => Object.keys(row.owed || {}).length);
+  const foundClients = q
+    ? (clientSearch.allClientsCache || []).filter((client) => (
+      String(client.id || "").toLowerCase().includes(q)
+      || String(client.name || "").toLowerCase().includes(q)
+      || (digits.length > 0 && String(client.phone || "").includes(digits))
+    )).map((client) => {
+      const balance = balanceById.get(client.id);
+      return {
+        clientId: client.id,
+        name: client.name || "",
+        phone: client.phone || "",
+        owed: balance?.owed || {},
+        credit: balance?.credit || {},
+        updatedAt: balance?.updatedAt || null,
+      };
+    })
+    : [];
+  const visible = q ? foundClients : debtors;
   const sorted = [...visible].sort((a, b) => {
     const diff = Number(b.owed?.[sortKey] || 0) - Number(a.owed?.[sortKey] || 0);
     const signed = sortDir === "desc" ? diff : -diff;
@@ -525,7 +542,7 @@ function ReceivablesTab() {
         <h2 className="text-lg font-semibold">Дебіторка</h2>
         <input
           className="w-full rounded border p-2 sm:min-w-[280px]"
-          placeholder="Пошук: назва, телефон або код"
+          placeholder="Знайти клієнта: назва, телефон або код"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
@@ -577,7 +594,7 @@ function ReceivablesTab() {
               </tr>
             ))}
             {!loading && visible.length === 0 ? (
-              <tr><td className="p-3 text-center text-gray-500" colSpan={5}>Боржників немає</td></tr>
+              <tr><td className="p-3 text-center text-gray-500" colSpan={5}>{q ? (clientSearch.loading ? "Шукаю клієнтів…" : "Клієнта не знайдено") : "Боржників немає"}</td></tr>
             ) : null}
           </tbody>
         </table>
