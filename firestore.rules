@@ -62,10 +62,10 @@ service cloud.firestore {
           allow create, delete: if isAdmin();
         }
         
-        // Взаєморозрахунки: читати може тільки власник. Запис заборонено.
+        // Взаєморозрахунки: клієнт читає своє, адмін — будь-яке. Запис лише з бекенду.
         match /settlements/{clientId}/{path=**} {
-           allow read: if isAuthed() && uid() == clientId;
-           allow write: if false; // Запис тільки з бекенду
+           allow read: if isAdmin() || (isAuthed() && uid() == clientId);
+           allow write: if false;
         }
 
         // Замовлення: створювати може клієнт для себе.

@@ -5,6 +5,7 @@ import ClientPricingModal from "../components/ClientPricingModal.jsx";
 import RegistrationRequestsTab from "../components/RegistrationRequestsTab.jsx";
 import Tabs from "../components/Tabs.jsx";
 import { useClientSearch } from "../hooks/useClientSearch.js";
+import SettlementsPage from "../../SettlementsPage.jsx";
 
 const appId = import.meta.env.VITE_PROJECT_ID || "embryo-project";
 const PAGE = 50;
@@ -466,6 +467,125 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
   );
 }
 
+function money(value) {
+  return Number(value || 0).toLocaleString("uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function ReceivablesTab() {
+  const [rows, setRows] = useState([]);
+  const [totals, setTotals] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [opened, setOpened] = useState(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const call = httpsCallable(functions, "listClientReceivables");
+      const { data } = await call({});
+      const debtors = (Array.isArray(data?.rows) ? data.rows : []).filter((row) => Object.keys(row.owed || {}).length);
+      setRows(debtors);
+      setTotals(data?.totals || {});
+    } catch (e) {
+      setError(e?.message || "Не вдалося прочитати борги");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  const visible = rows.filter((row) => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return [row.name, row.phone, row.clientId].some((part) => String(part || "").toLowerCase().includes(q));
+  });
+
+  return (
+    <div className="bg-white rounded-2xl shadow p-3 sm:p-4">
+      <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-lg font-semibold">Дебіторка</h2>
+        <input
+          className="w-full rounded border p-2 sm:min-w-[280px]"
+          placeholder="Пошук: назва, телефон або код"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      <div className="mb-4 flex flex-wrap gap-2">
+        <div className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-900">
+          Борг UAH <b>{money(totals.UAH)}</b>
+        </div>
+        <div className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-900">
+          Борг EUR <b>{money(totals.EUR)}</b>
+        </div>
+        <button type="button" className="rounded-xl bg-slate-100 px-3 py-2 text-sm" onClick={load} disabled={loading}>
+          {loading ? "Читаю…" : "Оновити"}
+        </button>
+      </div>
+      {error ? <p className="mb-3 text-sm text-red-700">{error}</p> : null}
+      <div className="overflow-x-auto">
+        <table className="min-w-full text-sm">
+          <thead className="bg-gray-50 text-left text-gray-500">
+            <tr>
+              <th className="p-2">Клієнт</th>
+              <th className="p-2">Телефон</th>
+              <th className="p-2 text-right">Борг UAH</th>
+              <th className="p-2 text-right">Борг EUR</th>
+              <th className="p-2">Оновлено</th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((row) => (
+              <tr
+                key={row.clientId}
+                className="cursor-pointer border-t hover:bg-slate-50"
+                onClick={() => setOpened(row)}
+              >
+                <td className="p-2">
+                  <div className="font-medium">{row.name || row.clientId}</div>
+                  <div className="text-xs text-slate-500">{row.clientId}</div>
+                </td>
+                <td className="p-2 whitespace-nowrap">{row.phone || "—"}</td>
+                <td className="p-2 text-right">{row.owed?.UAH ? money(row.owed.UAH) : "—"}</td>
+                <td className="p-2 text-right">{row.owed?.EUR ? money(row.owed.EUR) : "—"}</td>
+                <td className="p-2 whitespace-nowrap text-xs text-slate-500">
+                  {row.updatedAt ? new Date(row.updatedAt).toLocaleString("uk-UA", { timeZone: "Europe/Kyiv" }) : "—"}
+                </td>
+              </tr>
+            ))}
+            {!loading && visible.length === 0 ? (
+              <tr><td className="p-3 text-center text-gray-500" colSpan={5}>Боржників немає</td></tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+      {opened ? (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/40 p-4">
+          <div className="max-h-[92vh] w-full max-w-5xl overflow-auto rounded-2xl bg-white p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-lg font-semibold">{opened.name || opened.clientId}</h3>
+              <button type="button" className="rounded-lg bg-slate-100 px-3 py-1 text-sm" onClick={() => setOpened(null)}>Закрити</button>
+            </div>
+            <SettlementsPage
+              balances={{
+                UAH: opened.owed?.UAH ? -opened.owed.UAH : opened.credit?.UAH || 0,
+                EUR: opened.owed?.EUR ? -opened.owed.EUR : opened.credit?.EUR || 0,
+              }}
+              client={{ name: opened.name || opened.clientId }}
+              user={{ uid: opened.clientId }}
+              initialCurrency={opened.owed?.UAH ? "UAH" : "EUR"}
+              showPresets
+            />
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * Admin › ClientsPage
  * - колонки: Код (id), Назва (name), Телефон (phone), Категорія цін, Дії (Пароль)
@@ -503,8 +623,20 @@ export default function ClientsPage({ initialTab = "clients", setStatus }) {
 
   const tabsItems = [
     { key: "clients", label: "Клієнти" },
+    { key: "receivables", label: "Дебіторка" },
     { key: "requests", label: "Заявки" }
   ];
+
+  if (activeTab === "receivables") {
+    return (
+      <div>
+        <div className="mb-4">
+          <Tabs items={tabsItems} value={activeTab} onChange={setActiveTab} />
+        </div>
+        <ReceivablesTab />
+      </div>
+    );
+  }
 
   if (activeTab === "requests") {
     return (
