@@ -30,10 +30,10 @@ function Placeholder({ title }) {
 const NAV = [
   { key: "orders",    label: "Замовлення",     page: <OrdersPage /> },
   { key: "products",  label: "Товари",         page: <ProductsPage /> },
+  { key: "clients",   label: "Клієнти",        page: null }, // Обробляється окремо
   { key: "purchases", label: "ЗАКУПКИ",        page: null }, // Обробляється окремо
   { key: "suppliers", label: "Постачальники",  page: <Placeholder title="Постачальники" /> },
   { key: "export",    label: "Експорт",        page: <Placeholder title="Експорт" /> },
-  { key: "clients",   label: "Клієнти",        page: null }, // Обробляється окремо
   { key: "data",      label: "Дані",           page: <DataPage /> },
   { key: "ordersExport", label: "Вигрузка замовлень", page: null }, // Обробляється окремо
   { key: "security",  label: "Безпека",        page: null }, // Обробляється окремо
@@ -42,6 +42,7 @@ const NAV = [
 export default function AdminApp() {
   const [user, setUser] = useState(null);
   const [active, setActive] = useState("orders");
+  const [clientsEntry, setClientsEntry] = useState({ tab: "receivables", nonce: 0 });
   const [orderCounts, setOrderCounts] = useState({ new: 0, partial: 0 });
   const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
   const [notificationDismissed, setNotificationDismissed] = useState(false);
@@ -160,7 +161,16 @@ export default function AdminApp() {
   return (
     <AdminLayout title="Project ROZA — Адмін" right={rightArea}>
       <div className="mb-5">
-        <TopNav items={NAV} value={active} onChange={setActive} orderCounts={orderCounts} pendingRequestsCount={pendingRequestsCount} />
+        <TopNav
+          items={NAV}
+          value={active}
+          onChange={(key) => {
+            if (key === "clients") setClientsEntry((prev) => ({ tab: "receivables", nonce: prev.nonce + 1 }));
+            setActive(key);
+          }}
+          orderCounts={orderCounts}
+          pendingRequestsCount={pendingRequestsCount}
+        />
       </div>
 
       {/* Нотифікація про нові заявки */}
@@ -184,9 +194,9 @@ export default function AdminApp() {
             </button>
             <button
               onClick={() => {
+                setClientsEntry((prev) => ({ tab: "requests", nonce: prev.nonce + 1 }));
                 setActive("clients");
                 setNotificationDismissed(true);
-                // Перехід на вкладку заявок буде через prop initialTab
               }}
               className="px-3 py-1 rounded bg-yellow-600 hover:bg-yellow-700 text-white text-sm"
             >
@@ -236,7 +246,7 @@ export default function AdminApp() {
         : current.key === "export"
         ? <ExportPage setStatus={setStatus} />
         : current.key === "clients"
-        ? <ClientsPage initialTab={pendingRequestsCount > 0 && !notificationDismissed ? "requests" : "clients"} setStatus={setStatus} />
+        ? <ClientsPage key={clientsEntry.nonce} initialTab={clientsEntry.tab} setStatus={setStatus} />
         : current.page}
     </AdminLayout>
   );

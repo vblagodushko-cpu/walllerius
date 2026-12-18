@@ -683,7 +683,7 @@ function ReceivablesTab() {
  * - «розумний пошук»: за кодом, телефоном або назвою. Натиснути Enter.
  * - пагінація: локальна (після фільтрації)
  */
-export default function ClientsPage({ initialTab = "clients", setStatus }) {
+export default function ClientsPage({ initialTab = "receivables", setStatus }) {
   const [activeTab, setActiveTab] = useState(initialTab);
   const [creatingClient, setCreatingClient] = useState(false);
   const [editingClient, setEditingClient] = useState(null);
@@ -713,8 +713,8 @@ export default function ClientsPage({ initialTab = "clients", setStatus }) {
   };
 
   const tabsItems = [
-    { key: "clients", label: "Клієнти" },
     { key: "receivables", label: "Дебіторка" },
+    { key: "clients", label: "Клієнти" },
     { key: "requests", label: "Заявки" }
   ];
 
