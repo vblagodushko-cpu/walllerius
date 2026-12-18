@@ -53,7 +53,7 @@ function EditClientModal({ client, onClose, onSaved }) {
           <button onClick={onClose} className="text-2xl text-slate-500" aria-label="close">×</button>
         </div>
         <div className="p-6">
-          <form onSubmit={save} className="space-y-4">
+          <form onSubmit={save} autoComplete="off" className="space-y-4">
             {error && (
               <div className="p-3 bg-red-100 text-red-700 rounded-lg text-sm">{error}</div>
             )}
@@ -73,6 +73,9 @@ function EditClientModal({ client, onClose, onSaved }) {
               <label className="block text-sm font-medium mb-1">Телефон</label>
               <input
                 type="text"
+                name="edit-client-phone"
+                autoComplete="off"
+                inputMode="numeric"
                 className="w-full p-2 border rounded-lg"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -83,7 +86,10 @@ function EditClientModal({ client, onClose, onSaved }) {
             <div>
               <label className="block text-sm font-medium mb-1">Email</label>
               <input
-                type="email"
+                type="text"
+                name="client-mail-field"
+                autoComplete="off"
+                inputMode="email"
                 className="w-full p-2 border rounded-lg"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -94,6 +100,8 @@ function EditClientModal({ client, onClose, onSaved }) {
             <div>
               <label className="block text-sm font-medium mb-1">Адреса</label>
               <textarea
+                name="edit-client-address"
+                autoComplete="off"
                 className="w-full p-2 border rounded-lg"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
@@ -322,7 +330,7 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
           <button onClick={onClose} className="text-2xl text-slate-500 hover:text-slate-700" aria-label="close">×</button>
         </div>
         <div className="p-6">
-          <form onSubmit={save} className="space-y-4">
+          <form onSubmit={save} autoComplete="off" className="space-y-4">
             {error && (
               <div className="p-3 bg-red-100 text-red-700 rounded-lg text-sm">{error}</div>
             )}
@@ -334,6 +342,8 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
               </label>
               <input
                 type="text"
+                name="ukrsklad-client-code"
+                autoComplete="off"
                 className="w-full p-2 border rounded-lg"
                 value={id}
                 onChange={(e) => setId(e.target.value)}
@@ -348,6 +358,8 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
               </label>
               <input
                 type="text"
+                name="client-org-title"
+                autoComplete="off"
                 className="w-full p-2 border rounded-lg"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -361,6 +373,9 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
               </label>
               <input
                 type="text"
+                name="new-client-phone"
+                autoComplete="off"
+                inputMode="numeric"
                 className="w-full p-2 border rounded-lg"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -373,6 +388,8 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
                 Адреса <span className="text-red-500">*</span>
               </label>
               <textarea
+                name="new-client-address"
+                autoComplete="off"
                 className="w-full p-2 border rounded-lg"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
@@ -399,7 +416,10 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
             <div>
               <label className="block text-sm font-medium mb-1">Email</label>
               <input
-                type="email"
+                type="text"
+                name="client-mail-field"
+                autoComplete="off"
+                inputMode="email"
                 className="w-full p-2 border rounded-lg"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -414,6 +434,8 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
               </label>
               <input
                 type="text"
+                name="client-portal-secret"
+                autoComplete="new-password"
                 className="w-full p-2 border rounded-lg font-mono"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
