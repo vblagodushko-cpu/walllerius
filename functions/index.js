@@ -1722,6 +1722,92 @@ exports.getSettlementsFromDrive = onCall({ region: REGION, cors: true }, async (
   return { items, total: items.length, startingBalance };
 });
 
+/**
+ * listClientReceivables — борги клієнтів з settlements/.../balances.
+ * Як на порталі: додатне сальдо в базі означає, що клієнт винен.
+ */
+exports.listClientReceivables = onCall({ region: REGION, cors: true }, async (request) => {
+  if (!isAdminReq(request)) {
+    throw new HttpsError("permission-denied", "Потрібен адмін-доступ.");
+  }
+
+  const toMillis = (value) => {
+    if (!value) return null;
+    if (typeof value.toMillis === "function") return value.toMillis();
+    if (typeof value._seconds === "number") return value._seconds * 1000;
+    return null;
+  };
+
+  const clientsSnap = await db.collection(`/artifacts/${APP_ID}/public/data/settlements`).get();
+  const byClient = new Map();
+  const clientDocs = clientsSnap.docs;
+  for (let i = 0; i < clientDocs.length; i += 20) {
+    const chunk = clientDocs.slice(i, i + 20);
+    const balanceSnaps = await Promise.all(chunk.map((clientDoc) => clientDoc.ref.collection("balances").get()));
+    balanceSnaps.forEach((balanceSnap, index) => {
+      const clientId = chunk[index].id;
+      balanceSnap.docs.forEach((docSnap) => {
+        const data = docSnap.data() || {};
+        const currency = String(data.currency || docSnap.id || "").toUpperCase();
+        if (!currency) return;
+        const row = byClient.get(clientId) || { clientId, balances: {}, updatedAt: null };
+        row.balances[currency] = Number(data.balance || 0);
+        const updated = toMillis(data.lastImportedAt);
+        if (updated && (!row.updatedAt || updated > row.updatedAt)) row.updatedAt = updated;
+        byClient.set(clientId, row);
+      });
+    });
+  }
+
+  const ids = [...byClient.keys()];
+  const names = new Map();
+  for (let i = 0; i < ids.length; i += 200) {
+    const chunk = ids.slice(i, i + 200);
+    const refs = chunk.map((id) => db.doc(`/artifacts/${APP_ID}/public/data/clients/${id}`));
+    const clientSnaps = refs.length ? await db.getAll(...refs) : [];
+    clientSnaps.forEach((clientSnap) => {
+      if (!clientSnap.exists) return;
+      const data = clientSnap.data() || {};
+      names.set(clientSnap.id, {
+        name: str(data.name, 200),
+        phone: str(data.phone, 40),
+      });
+    });
+  }
+
+  const rows = [...byClient.values()].map((row) => {
+    const client = names.get(row.clientId) || {};
+    const owed = {};
+    Object.entries(row.balances).forEach(([currency, balance]) => {
+      if (balance > 0) owed[currency] = Math.round(balance * 100) / 100;
+    });
+    const credit = {};
+    Object.entries(row.balances).forEach(([currency, balance]) => {
+      if (balance < 0) credit[currency] = Math.round(Math.abs(balance) * 100) / 100;
+    });
+    return {
+      clientId: row.clientId,
+      name: client.name || "",
+      phone: client.phone || "",
+      owed,
+      credit,
+      updatedAt: row.updatedAt,
+    };
+  }).filter((row) => Object.keys(row.owed).length || Object.keys(row.credit).length);
+
+  rows.sort((a, b) => (b.owed.UAH || 0) - (a.owed.UAH || 0) || (b.owed.EUR || 0) - (a.owed.EUR || 0) || String(a.name || a.clientId).localeCompare(String(b.name || b.clientId), "uk"));
+
+  const totals = {};
+  rows.forEach((row) => {
+    Object.entries(row.owed).forEach(([currency, amount]) => {
+      totals[currency] = Math.round(((totals[currency] || 0) + amount) * 100) / 100;
+    });
+  });
+
+  logger.info("listClientReceivables", { uid: request.auth.uid, clients: rows.length, settlementDocs: clientDocs.length });
+  return { rows, totals, scanned: clientDocs.length };
+});
+
 // Допоміжна функція для парсингу дати (як у settlements.js)
 function parseSettlementsDate(dateStr) {
   if (!dateStr) return null;
