@@ -2214,6 +2214,7 @@ export default function ProductsPage() {
                                 setSelectedGroup(null);
                                 setExpandedGroup(null);
                                 setListQuery("");
+                                setMobileSidebarOpen(false);
                               }
                             } else {
                               // Для preset-груп з кількома брендами - розгортаємо/згортаємо
@@ -2266,6 +2267,7 @@ export default function ProductsPage() {
                                   setSelectedGroup(null);
                                   setExpandedGroup(null);
                                   setListQuery("");
+                                  if (nextBrandId) setMobileSidebarOpen(false);
                                   if (!nextBrandId) {
                                     setProducts([]);
                                     setDisplayRows([]);
@@ -2323,6 +2325,7 @@ export default function ProductsPage() {
                             setSelectedGroup(null);
                             setExpandedGroup(null);
                             setListQuery("");
+                            if (nextBrandId) setMobileSidebarOpen(false);
                             if (!nextBrandId) {
                               setProducts([]);
                               setDisplayRows([]);
