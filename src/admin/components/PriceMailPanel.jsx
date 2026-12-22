@@ -67,10 +67,10 @@ export default function PriceMailPanel({ setStatus }) {
   };
 
   return (
-    <div className="mb-4 rounded-2xl bg-white p-3 shadow sm:p-4">
-      <h3 className="mb-2 text-base font-semibold">Розсилка прайсів</h3>
+    <div className="rounded-2xl bg-white p-6 shadow">
+      <h2 className="mb-2 text-2xl font-semibold">Розсилка прайсів</h2>
       <p className="mb-3 text-sm text-slate-600">
-        Лист іде лише клієнтам, у яких у картці увімкнено «Надсилати прайс» і вказано email. Кожен отримує свій Excel.
+        Лист іде лише клієнтам, у яких у розділі «Клієнти» увімкнено «Надсилати прайс» і вказано email. Кожен отримує свій Excel.
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex items-center gap-2 text-sm">

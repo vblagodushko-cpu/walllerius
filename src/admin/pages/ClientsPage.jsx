@@ -6,7 +6,6 @@ import RegistrationRequestsTab from "../components/RegistrationRequestsTab.jsx";
 import Tabs from "../components/Tabs.jsx";
 import { useClientSearch } from "../hooks/useClientSearch.js";
 import SettlementsPage from "../../SettlementsPage.jsx";
-import PriceMailPanel from "../components/PriceMailPanel.jsx";
 
 const appId = import.meta.env.VITE_PROJECT_ID || "embryo-project";
 const PAGE = 50;
@@ -760,7 +759,6 @@ export default function ClientsPage({ initialTab = "receivables", setStatus }) {
       <div className="mb-4">
         <Tabs items={tabsItems} value={activeTab} onChange={setActiveTab} />
       </div>
-      <PriceMailPanel setStatus={setStatus} />
       <div className="bg-white rounded-2xl shadow p-3 sm:p-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-3 gap-2">
           <div className="flex items-center gap-3">

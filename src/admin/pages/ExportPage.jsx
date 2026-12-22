@@ -3,6 +3,7 @@ import { collection, getDocs, query, where, orderBy } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../firebase-config";
 import { offerSourceLabel } from "../../utils/cartStockWarning";
+import PriceMailPanel from "../components/PriceMailPanel.jsx";
 
 const appId = import.meta.env.VITE_PROJECT_ID || "embryo-project";
 
@@ -204,6 +205,7 @@ export default function ExportPage({ setStatus }) {
 
   return (
     <div className="space-y-6">
+      <PriceMailPanel setStatus={setStatus} />
       {/* Експорт прайсів (існуючий розділ) */}
     <div className="bg-white p-6 rounded-2xl shadow">
       <h2 className="text-2xl font-semibold mb-4">Експорт прайсів</h2>
