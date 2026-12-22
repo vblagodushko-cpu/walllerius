@@ -110,6 +110,7 @@ const createClientSchema = Joi.object({
   email: Joi.string().email().optional().allow("", null).max(200),
   address: Joi.string().optional().allow("", null).max(500),
   priceType: Joi.string().valid("роздріб", "ціна 1", "ціна 2", "ціна 3", "ціна опт").default("роздріб"),
+  priceMail: Joi.boolean().optional(),
   password: Joi.string().min(6).max(200).optional().allow('')
 });
 
@@ -126,6 +127,7 @@ const updateClientSchema = Joi.object({
   email: Joi.string().email().optional().allow("", null).max(200),
   address: Joi.string().optional().allow("", null).max(500),
   priceType: Joi.string().valid("роздріб", "ціна 1", "ціна 2", "ціна 3", "ціна опт").optional(),
+  priceMail: Joi.boolean().optional(),
   
   // ОСЬ ТУТ ЗМІНА: додано null у allow
   password: Joi.string().max(200).optional().allow('', null).custom((value, helpers) => {

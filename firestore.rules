@@ -58,7 +58,8 @@ service cloud.firestore {
           allow update: if isAdmin()
             || (isAuthed() && uid() == clientId
                 && request.resource.data.priceType == resource.data.priceType
-                && request.resource.data.id == resource.data.id);
+                && request.resource.data.id == resource.data.id
+                && request.resource.data.get("priceMail", false) == resource.data.get("priceMail", false));
           allow create, delete: if isAdmin();
         }
         

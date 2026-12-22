@@ -1869,7 +1869,7 @@ async function setClientPasswordHelper(clientId, password) {
 exports.createClient = onCall({ region: REGION, cors: true }, async (request) => {
   if (!isAdminReq(request)) throw new HttpsError("permission-denied", "Потрібен адмін-доступ.");
   
-  const { id, name, phone, email, address, priceType, password } = validateData(schemas.createClient, request.data, "Client creation");
+  const { id, name, phone, email, address, priceType, priceMail, password } = validateData(schemas.createClient, request.data, "Client creation");
 
   // Перевірка унікальності ID
   const existingClient = await db.doc(`/artifacts/${APP_ID}/public/data/clients/${id}`).get();
@@ -1885,6 +1885,7 @@ exports.createClient = onCall({ region: REGION, cors: true }, async (request) =>
 
   await db.doc(`/artifacts/${APP_ID}/public/data/clients/${id}`).set({
     id, name, phone, email: email || "", address: address || "", priceType: priceType || "роздріб",
+    priceMail: priceMail === true,
     createdAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   });
@@ -1902,7 +1903,7 @@ exports.createClient = onCall({ region: REGION, cors: true }, async (request) =>
 exports.updateClient = onCall({ region: REGION, cors: true }, async (request) => {
   if (!isAdminReq(request)) throw new HttpsError("permission-denied", "Потрібен адмін-доступ.");
   
-  const { clientId, name, phone, email, address, priceType, password } = validateData(schemas.updateClient, request.data, "Client update");
+  const { clientId, name, phone, email, address, priceType, priceMail, password } = validateData(schemas.updateClient, request.data, "Client update");
 
   const clientRef = db.doc(`/artifacts/${APP_ID}/public/data/clients/${clientId}`);
   const clientSnap = await clientRef.get();
@@ -1927,6 +1928,7 @@ exports.updateClient = onCall({ region: REGION, cors: true }, async (request) =>
   if (email !== undefined) updateData.email = email || "";
   if (address !== undefined) updateData.address = address || "";
   if (priceType !== undefined) updateData.priceType = priceType;
+  if (priceMail !== undefined) updateData.priceMail = priceMail === true;
 
   await clientRef.update(updateData);
 
@@ -2204,6 +2206,7 @@ try { Object.assign(exports, require("./settlements")); } catch (e) { logger.war
 try { Object.assign(exports, require("./warehouse")); } catch (e) { logger.warn("warehouse module not found", String(e)); }
 try { Object.assign(exports, require("./adminExport")); } catch (e) { logger.warn("adminExport module not found", String(e)); }
 try { Object.assign(exports, require("./clientPriceList")); } catch (e) { logger.warn("clientPriceList module not found", String(e)); }
+try { Object.assign(exports, require("./priceMail")); } catch (e) { logger.warn("priceMail module not found", String(e)); }
 try { Object.assign(exports, require("./aiEnrichment")); } catch (e) { logger.warn("aiEnrichment module not found", String(e)); }
 try { Object.assign(exports, require("./masterDataExcel")); } catch (e) { logger.warn("masterDataExcel module not found", String(e)); }
 try { Object.assign(exports, require("./ukrIngest")); } catch (e) { logger.warn("ukrIngest module not found", String(e)); }

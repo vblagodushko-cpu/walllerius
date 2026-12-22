@@ -6,6 +6,7 @@ import RegistrationRequestsTab from "../components/RegistrationRequestsTab.jsx";
 import Tabs from "../components/Tabs.jsx";
 import { useClientSearch } from "../hooks/useClientSearch.js";
 import SettlementsPage from "../../SettlementsPage.jsx";
+import PriceMailPanel from "../components/PriceMailPanel.jsx";
 
 const appId = import.meta.env.VITE_PROJECT_ID || "embryo-project";
 const PAGE = 50;
@@ -18,6 +19,7 @@ function EditClientModal({ client, onClose, onSaved }) {
   const [email, setEmail] = useState(client?.email || "");
   const [address, setAddress] = useState(client?.address || "");
   const [priceType, setPriceType] = useState(client?.priceType || "роздріб");
+  const [priceMail, setPriceMail] = useState(client?.priceMail === true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
@@ -34,7 +36,8 @@ function EditClientModal({ client, onClose, onSaved }) {
         phone: phone.trim() || undefined,
         email: email.trim() || undefined,
         address: address.trim() || undefined,
-        priceType: priceType || undefined
+        priceType: priceType || undefined,
+        priceMail,
       });
       onSaved?.();
       onClose();
@@ -122,6 +125,11 @@ function EditClientModal({ client, onClose, onSaved }) {
                 ))}
               </select>
             </div>
+
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={priceMail} onChange={(e) => setPriceMail(e.target.checked)} />
+              Надсилати прайс на email
+            </label>
 
             <div className="flex gap-2 justify-end pt-4">
               <button
@@ -279,6 +287,7 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
   const [email, setEmail] = useState("");
   const [address, setAddress] = useState("");
   const [priceType, setPriceType] = useState("роздріб");
+  const [priceMail, setPriceMail] = useState(false);
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -311,6 +320,7 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
         email: email.trim() || undefined,
         address: address.trim(),
         priceType,
+        priceMail,
         password: password.trim() || undefined,
       });
       setStatus?.({ type: "success", message: `Клієнт ${name.trim()} (${id.trim()}) створений.` });
@@ -412,6 +422,11 @@ function CreateClientModal({ onClose, onSaved, setStatus }) {
                 ))}
               </select>
             </div>
+
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={priceMail} onChange={(e) => setPriceMail(e.target.checked)} />
+              Надсилати прайс на email
+            </label>
 
             <div>
               <label className="block text-sm font-medium mb-1">Email</label>
@@ -745,6 +760,7 @@ export default function ClientsPage({ initialTab = "receivables", setStatus }) {
       <div className="mb-4">
         <Tabs items={tabsItems} value={activeTab} onChange={setActiveTab} />
       </div>
+      <PriceMailPanel setStatus={setStatus} />
       <div className="bg-white rounded-2xl shadow p-3 sm:p-4">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-3 gap-2">
           <div className="flex items-center gap-3">
@@ -773,6 +789,7 @@ export default function ClientsPage({ initialTab = "receivables", setStatus }) {
               <th className="p-2">Назва клієнта</th>
               <th className="p-2">Телефон</th>
               <th className="p-2">Категорія цін</th>
+              <th className="p-2">Прайс</th>
               <th className="p-2">Дії</th>
             </tr>
           </thead>
@@ -785,6 +802,7 @@ export default function ClientsPage({ initialTab = "receivables", setStatus }) {
                 <td className="p-2 whitespace-nowrap">
                   {c.priceType || c.priceCategory || c.tier || "—"}
                 </td>
+                <td className="p-2 whitespace-nowrap">{c.priceMail === true ? "так" : "—"}</td>
                 <td className="p-2">
                   <div className="flex gap-2">
                     <button
@@ -811,7 +829,7 @@ export default function ClientsPage({ initialTab = "receivables", setStatus }) {
             ))}
             {filteredItems.length === 0 && (
               <tr>
-                <td className="p-2 text-center text-gray-500" colSpan={5}>
+                <td className="p-2 text-center text-gray-500" colSpan={6}>
                   {loading ? "Завантаження…" : "Немає даних"}
                 </td>
               </tr>
