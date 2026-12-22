@@ -353,8 +353,10 @@ function ColumnMapModal({ headers, rows, supplier, onCancel, onConfirm }) {
 function SupplierModal({ initial, onClose, onSaved, setStatus }) {
   const [name, setName] = useState(initial?.name || "");
   const [comment, setComment] = useState(initial?.comment || "");
-  const [updateMethod, setUpdateMethod] = useState(initial?.updateMethod || "manual"); // manual | auto_url
+  const [updateMethod, setUpdateMethod] = useState(initial?.updateMethod || "manual"); // manual | auto_url | email
   const [priceListUrl, setPriceListUrl] = useState(initial?.priceListUrl || "");
+  const [mailFrom, setMailFrom] = useState(initial?.mailFrom || "");
+  const [mailSubject, setMailSubject] = useState(initial?.mailSubject || "");
   const [schedule, setSchedule] = useState(initial?.schedule || ""); // Cron schedule (для збереження)
   const [autoUpdate, setAutoUpdate] = useState(initial?.autoUpdate !== false); // За замовчуванням true
   const [filterPriceListByMasterData, setFilterPriceListByMasterData] = useState(initial?.filterPriceListByMasterData === true);
@@ -460,8 +462,12 @@ function SupplierModal({ initial, onClose, onSaved, setStatus }) {
   e.preventDefault();
   try {
     // Валідація: якщо увімкнено автоматичне оновлення, має бути обрано хоча б один день
-    if (autoUpdate && scheduleDays.length === 0) {
+    if (updateMethod === "auto_url" && autoUpdate && scheduleDays.length === 0) {
       setStatus?.({ type: "error", message: "Оберіть хоча б один день тижня для автоматичного оновлення" });
+      return;
+    }
+    if (updateMethod === "email" && !mailFrom.trim()) {
+      setStatus?.({ type: "error", message: "Вкажіть адресу відправника прайсу" });
       return;
     }
 
@@ -471,6 +477,8 @@ function SupplierModal({ initial, onClose, onSaved, setStatus }) {
     const scheduleToSave = autoUpdate ? generateScheduleFromUI() : null;
     await setDoc(doc(db, `/artifacts/${appId}/public/data/suppliers`, id), {
       id, name, comment, updateMethod, priceListUrl, schedule: scheduleToSave, autoUpdate,
+      mailFrom: mailFrom.trim(),
+      mailSubject: mailSubject.trim(),
       filterPriceListByMasterData: filterPriceListByMasterData || false
     }, { merge: true });
 
@@ -557,6 +565,7 @@ function SupplierModal({ initial, onClose, onSaved, setStatus }) {
             <select className="mt-1 w-full p-2 border rounded" value={updateMethod} onChange={e=>setUpdateMethod(e.target.value)}>
               <option value="manual">Файл (.csv/.xlsx)</option>
               <option value="auto_url">URL (авто)</option>
+              <option value="email">Пошта</option>
             </select>
           </div>
           <div>
@@ -566,6 +575,32 @@ function SupplierModal({ initial, onClose, onSaved, setStatus }) {
         </div>
 
         {/* Автоматичне оновлення та розклад */}
+        {updateMethod === "email" && (
+          <div className="border-t pt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm">Адреса відправника</label>
+              <input
+                className="mt-1 w-full p-2 border rounded"
+                value={mailFrom}
+                onChange={(e) => setMailFrom(e.target.value)}
+                placeholder="info@supplier.com"
+              />
+            </div>
+            <div>
+              <label className="block text-sm">Тема листа містить</label>
+              <input
+                className="mt-1 w-full p-2 border rounded"
+                value={mailSubject}
+                onChange={(e) => setMailSubject(e.target.value)}
+                placeholder="необов’язково"
+              />
+            </div>
+            <p className="sm:col-span-2 text-xs text-slate-500">
+              Нові листи з Excel або CSV забираються щогодини в будні. Колонки беруться зі збереженого зіставлення.
+            </p>
+          </div>
+        )}
+
         {updateMethod === "auto_url" && (
           <div className="border-t pt-4 space-y-4">
             <label className="flex items-center gap-2 cursor-pointer">
@@ -706,6 +741,7 @@ export default function SuppliersPage({ setStatus }) {
   const [items, setItems] = useState([]);
   const [editing, setEditing] = useState(null);
   const [updatingUrls, setUpdatingUrls] = useState(new Set()); // Set of supplier IDs being updated
+  const [mailBusy, setMailBusy] = useState(new Set());
   const [syncingUkrSklad, setSyncingUkrSklad] = useState(false);
 
   // XLSX mapping modal state
@@ -900,6 +936,43 @@ export default function SuppliersPage({ setStatus }) {
     }
   };
 
+  const fetchFromMail = async (s) => {
+    if (!s.mailFrom) {
+      setStatus?.({ type: "error", message: "У картці постачальника вкажіть адресу відправника." });
+      return;
+    }
+    setMailBusy((prev) => new Set(prev).add(s.id));
+    try {
+      const call = httpsCallable(functions, "importSupplierFromMail", { timeout: 540000 });
+      const { data } = await call({ supplierId: s.id });
+      if (data?.needsMapping) {
+        setMapModal({
+          supplier: s,
+          headers: data.headers || [],
+          rows: data.rows || [],
+          mode: "mail",
+          messageId: data.messageId,
+        });
+        setStatus?.({ type: "info", message: `Лист знайдено (${data.filename || "файл"}). Зіставте колонки.` });
+        return;
+      }
+      const result = data || {};
+      setStatus?.({
+        type: "success",
+        message: `Прайс «${s.name}» з пошти оновлено. Оброблено: ${result.ok || 0}. Пропущено: ${result.skipped || 0}.`,
+      });
+      load();
+    } catch (error) {
+      setStatus?.({ type: "error", message: error?.message || "Не вдалося забрати прайс із пошти" });
+    } finally {
+      setMailBusy((prev) => {
+        const next = new Set(prev);
+        next.delete(s.id);
+        return next;
+      });
+    }
+  };
+
   const triggerFilePick = (s) => {
     if (!window.XLSX) {
       setStatus?.({ type: "error", message: "Бібліотека XLSX не підключена у admin.html" });
@@ -936,6 +1009,28 @@ export default function SuppliersPage({ setStatus }) {
 
   const doImportWithMapping = async (map) => {
     const s = mapModal.supplier;
+    if (mapModal.mode === "mail") {
+      const call = httpsCallable(functions, "importSupplierFromMail", { timeout: 540000 });
+      const { data } = await call({
+        supplierId: s.id,
+        messageId: mapModal.messageId,
+        mapping: {
+          startRow: map.startRow,
+          brandIdx: map.brandIdx,
+          idIdx: map.idIdx,
+          nameIdx: map.nameIdx,
+          stockIdx: map.stockIdx,
+          priceIdx: map.priceIdx,
+        },
+      });
+      const result = data || {};
+      setStatus?.({
+        type: "success",
+        message: `Прайс «${s.name}» з пошти оновлено. Оброблено: ${result.ok || 0}. Пропущено: ${result.skipped || 0}.`,
+      });
+      load();
+      return { success: true, message: "Імпорт із пошти завершено." };
+    }
     const allRows = mapModal.rows || mapModal.allRows || []; // Всі рядки
     const startRow = map.startRow || 0; // Початок таблиці
     
@@ -1251,6 +1346,14 @@ export default function SuppliersPage({ setStatus }) {
                 <div className="flex gap-2 flex-wrap">
                   <button className={secondary + " text-sm"} onClick={()=>setEditing(s)}>Налаштувати</button>
                   <button className={secondary + " text-sm"} onClick={()=>triggerFilePick(s)}>Завантажити прайс</button>
+                  <button
+                    className={`${secondary} text-sm ${!s.mailFrom || mailBusy.has(s.id) ? "opacity-60 cursor-not-allowed" : ""}`}
+                    onClick={() => s.mailFrom && !mailBusy.has(s.id) ? fetchFromMail(s) : null}
+                    disabled={!s.mailFrom || mailBusy.has(s.id)}
+                    title={s.mailFrom ? "" : "Вкажіть адресу відправника в картці постачальника"}
+                  >
+                    {mailBusy.has(s.id) ? "Читаю пошту…" : "Забрати з пошти"}
+                  </button>
                   <button
                     className={`${secondary} text-sm ${!s.priceListUrl || updatingUrls.has(s.id) ? "opacity-60 cursor-not-allowed" : ""}`}
                     onClick={()=>s.priceListUrl && !updatingUrls.has(s.id) ? updateFromUrl(s) : null}
