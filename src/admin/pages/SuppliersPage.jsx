@@ -359,7 +359,9 @@ function SupplierModal({ initial, onClose, onSaved, setStatus, onUploadFile, onF
   const [mailFrom, setMailFrom] = useState(initial?.mailFrom || "");
   const [mailSubject, setMailSubject] = useState(initial?.mailSubject || "");
   const [schedule, setSchedule] = useState(initial?.schedule || ""); // Cron schedule (для збереження)
-  const [autoUpdate, setAutoUpdate] = useState(initial?.autoUpdate !== false); // За замовчуванням true
+  const [autoUpdate, setAutoUpdate] = useState(
+    initial?.updateMethod === "email" && !initial?.schedule ? true : initial?.autoUpdate !== false
+  );
   const [filterPriceListByMasterData, setFilterPriceListByMasterData] = useState(initial?.filterPriceListByMasterData === true);
   
   // UI state для розкладу
@@ -464,7 +466,7 @@ function SupplierModal({ initial, onClose, onSaved, setStatus, onUploadFile, onF
       setStatus?.({ type: "error", message: "Вкажіть назву постачальника" });
       return null;
     }
-    if (updateMethod === "auto_url" && autoUpdate && scheduleDays.length === 0) {
+    if ((updateMethod === "auto_url" || updateMethod === "email") && autoUpdate && scheduleDays.length === 0) {
       setStatus?.({ type: "error", message: "Оберіть хоча б один день тижня для автоматичного оновлення" });
       return null;
     }
@@ -476,10 +478,11 @@ function SupplierModal({ initial, onClose, onSaved, setStatus, onUploadFile, onF
       setStatus?.({ type: "error", message: "Вкажіть посилання на прайс" });
       return null;
     }
-    const scheduleToSave = updateMethod === "auto_url" && autoUpdate ? generateScheduleFromUI() : null;
+    const usesSchedule = updateMethod === "auto_url" || updateMethod === "email";
+    const scheduleToSave = usesSchedule ? generateScheduleFromUI() : null;
     return {
       id: supplierId, name, comment, updateMethod, priceListUrl: priceListUrl.trim(), schedule: scheduleToSave,
-      autoUpdate: updateMethod === "auto_url" ? autoUpdate : false,
+      autoUpdate: usesSchedule ? autoUpdate : false,
       mailFrom: mailFrom.trim(),
       mailSubject: mailSubject.trim(),
       filterPriceListByMasterData: filterPriceListByMasterData || false,
@@ -628,7 +631,7 @@ function SupplierModal({ initial, onClose, onSaved, setStatus, onUploadFile, onF
                 />
               </div>
               <p className="sm:col-span-2 text-xs text-slate-500">
-                Нові листи з Excel або CSV забираються щогодини в будні. Колонки беруться зі збереженого зіставлення.
+                Раз на день у вибраний час забирається новий лист з Excel або CSV. Колонки беруться зі збереженого зіставлення.
               </p>
               <button type="button" className={secondary} onClick={() => startLoad(onFetchMail)}>
                 Забрати з пошти
@@ -646,6 +649,11 @@ function SupplierModal({ initial, onClose, onSaved, setStatus, onUploadFile, onF
             <button type="button" className={secondary} onClick={() => startLoad(onUpdateUrl)}>
               Оновити зараз
             </button>
+          </div>
+        )}
+
+        {(updateMethod === "auto_url" || updateMethod === "email") && (
+          <div className="border-t pt-4 space-y-4">
             <label className="flex items-center gap-2 cursor-pointer">
               <input 
                 type="checkbox" 
@@ -736,7 +744,7 @@ function SupplierModal({ initial, onClose, onSaved, setStatus, onUploadFile, onF
                     особливо на початку години (10:00, 11:00, 12:00...), щоб уникнути конфліктів з UkrSklad синхронізацією.
                   </p>
                   <p className="text-xs text-orange-700 mt-1">
-                    <strong>Важливо:</strong> Планувальник запускається щогодини о :00. Для надійності використовуйте час на початку години (00, 15, 30, 45 хвилин).
+                    <strong>Важливо:</strong> Автоматична перевірка йде раз на день у вибраний час. Для пошти зручно ставити хвилини 00, 15, 30 або 45.
                   </p>
                 </div>
               </>
@@ -1387,7 +1395,7 @@ export default function SuppliersPage({ setStatus }) {
                   <div className="text-xs text-slate-500 mt-1">
                     Прайс: {s.updateMethod === "email" ? "пошта" : s.updateMethod === "auto_url" ? "посилання" : "файл"}
                   </div>
-                  {s.updateMethod === "auto_url" && s.schedule && (
+                  {(s.updateMethod === "auto_url" || s.updateMethod === "email") && s.schedule && (
                     <div className="text-xs text-blue-600 mt-1">
                       Розклад: <code className="bg-blue-50 px-1 rounded">{s.schedule}</code>
                     </div>
