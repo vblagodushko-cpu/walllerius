@@ -28,6 +28,11 @@ service cloud.firestore {
         allow create: if isAdmin(); // Дозволити створення на фронтенді
         allow update, delete: if false; // Оновлення тільки через Cloud Functions
       }
+
+      match /private/data/priceImports/{importId} {
+        allow read: if isAdmin();
+        allow write: if false;
+      }
       
       // Явно і повністю забороняємо будь-який доступ з клієнтської сторони.
       // Доступ до цих даних має тільки Admin SDK у Cloud Functions.

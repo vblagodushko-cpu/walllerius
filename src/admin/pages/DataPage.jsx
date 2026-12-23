@@ -7,6 +7,7 @@ import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../firebase-config";
 import BrandManager from "../components/BrandManager.jsx";
 import MasterDataTable from "../components/MasterDataTable.jsx";
+import PriceImportHistory from "../components/PriceImportHistory.jsx";
 
 const appId = import.meta.env.VITE_PROJECT_ID;
 if (!appId) {
@@ -2085,6 +2086,7 @@ export default function DataPage() {
   }, [status]);
 
   const items = [
+    { key: "prices",     label: "Історія прайсів", node: <PriceImportHistory /> },
     { key: "clients",    label: "Імпорт клієнтів",  node: <ImportClients setStatus={setStatus} /> },
     { key: "brands",     label: "Бренди",           node: (<><BrandManager setStatus={setStatus} /><BrandTools setStatus={setStatus} /></>) },
     { key: "categories", label: "Категорії",        node: <CategoriesManagement setStatus={setStatus} /> },

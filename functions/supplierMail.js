@@ -13,7 +13,7 @@ const ExcelJS = require("exceljs");
 const Papa = require("papaparse");
 const { FieldValue } = require("firebase-admin/firestore");
 const { db, APP_ID, isAdminReq } = require("./shared");
-const { processAndSaveProducts } = require("./suppliers");
+const { processAndSaveProducts, recordPriceImport } = require("./suppliers");
 
 const REGION = process.env.FUNCTION_REGION || "europe-central2";
 const MAIL_LOGIN = defineSecret("MAIL_LOGIN");
@@ -168,6 +168,17 @@ async function importMessage(supplier, message, config) {
   const { products, skipped } = productsFromSheet(allRows, config);
   if (!products.length) throw new Error("У файлі немає рядків із брендом, артикулом, ціною і залишком.");
   const saved = await processAndSaveProducts(products, { id: supplier.id, name: supplier.name });
+  await recordPriceImport({
+    supplierId: supplier.id,
+    supplierName: supplier.name,
+    source: "email",
+    status: "ok",
+    loaded: saved.ok,
+    unrecognized: skipped + (Number(saved.skipped) || 0),
+    filteredOut: saved.filteredOut,
+    removed: saved.removed,
+    total: products.length + skipped,
+  });
   await seenRef(message.messageId).set({
     messageId: message.messageId,
     supplierId: supplier.id,
@@ -250,6 +261,12 @@ exports.importSupplierFromMail = onCall({
       onlyNew: false,
     });
   } catch (error) {
+    await recordPriceImport({
+      supplierId,
+      source: "email",
+      status: "failed",
+      error: error.message,
+    });
     logger.error("importSupplierFromMail failed", { supplierId, message: error.message });
     throw new HttpsError("internal", error.message || "Не вдалося забрати прайс із пошти.");
   }
@@ -273,7 +290,17 @@ exports.supplierMailScheduler = onSchedule({
       const result = await runSupplierMail(docSnap.id, { onlyNew: true });
       logger.info("supplier mail", { supplier: data.name, result: result.imported ? "imported" : result.reason || "preview" });
     } catch (error) {
-      logger.error("supplier mail failed", { supplier: data.name, message: error.message });
+      const message = error.message || String(error);
+      if (!message.includes("не знайдено")) {
+        await recordPriceImport({
+          supplierId: docSnap.id,
+          supplierName: data.name,
+          source: "email",
+          status: "failed",
+          error: message,
+        });
+      }
+      logger.error("supplier mail failed", { supplier: data.name, message });
     }
   }
 });

@@ -2204,6 +2204,7 @@ try {
   const suppliers = require("./suppliers");
   const functionsOnly = { ...suppliers };
   delete functionsOnly.processAndSaveProducts;
+  delete functionsOnly.recordPriceImport;
   Object.assign(exports, functionsOnly);
 } catch (e) { logger.warn("suppliers module not found", String(e)); }
 try { Object.assign(exports, require("./ukrsklad")); } catch (e) { logger.warn("ukrsklad module not found", String(e)); }
