@@ -383,6 +383,27 @@ async function processAndSaveProducts(rows, supplier) {
 
 exports.processAndSaveProducts = processAndSaveProducts;
 
+async function recordPriceImport(entry) {
+  try {
+    await db.collection(`/artifacts/${APP_ID}/private/data/priceImports`).add({
+      supplierId: String(entry.supplierId || ""),
+      supplierName: String(entry.supplierName || ""),
+      source: entry.source || "file",
+      status: entry.status || "ok",
+      loaded: Number(entry.loaded) || 0,
+      unrecognized: Number(entry.unrecognized) || 0,
+      filteredOut: Number(entry.filteredOut) || 0,
+      removed: Number(entry.removed) || 0,
+      total: Number(entry.total) || 0,
+      error: entry.error ? String(entry.error).slice(0, 300) : "",
+      at: FieldValue.serverTimestamp(),
+    });
+  } catch (e) {
+    logger.warn("price import history", { error: e.message });
+  }
+}
+exports.recordPriceImport = recordPriceImport;
+
 async function parseCsvFromUrlUtf8_STRICT(url) {
   // Підтримує http:// і https://
   const resp = await axios.get(url, { responseType: "arraybuffer", timeout: 30000 });
@@ -496,6 +517,17 @@ exports.importSupplierCsv = onCall({
     : { id: supplier?.id || supplier?.name || "url", name: supplier?.name || "url" };
 
   const result = stripUndefined(await processAndSaveProducts(rows, sup));
+  await recordPriceImport({
+    supplierId: sup.id,
+    supplierName: sup.name,
+    source: "url",
+    status: "ok",
+    loaded: result.ok,
+    unrecognized: result.skipped,
+    filteredOut: result.filteredOut,
+    removed: result.removed,
+    total: result.total,
+  });
     
     // Оновлюємо job з результатом
     if (jobRef) {
@@ -520,6 +552,13 @@ exports.importSupplierCsv = onCall({
         logger.warn("Failed to update job status to failed", { jobId, error: updateError.message });
       }
     }
+    await recordPriceImport({
+      supplierId: supplier?.id,
+      supplierName: supplier?.name,
+      source: "url",
+      status: "failed",
+      error: e.message || String(e),
+    });
     throw e;
   }
 });
@@ -538,11 +577,13 @@ exports.manualPriceListUpdate = onCall({
     items: Joi.array().items(schemas.product).optional(),
     rawRows: Joi.array().items(Joi.array()).optional(),
     mapping: Joi.object().optional(),
-    supplier: schemas.supplier.optional()
+    supplier: schemas.supplier.optional(),
+    jobId: Joi.string().max(80).optional(),
+    unrecognized: Joi.number().integer().min(0).max(100000).optional()
   }).or('rows', 'data', 'items', 'rawRows');
   
   const validatedData = validateData(manualUpdateSchema, req.data, "Manual price list update");
-  let { rows, data, items, rawRows, mapping, supplier } = validatedData;
+  let { rows, data, items, rawRows, mapping, supplier, jobId, unrecognized } = validatedData;
   
   rows = Array.isArray(rows) ? rows
        : Array.isArray(data) ? data
@@ -590,8 +631,50 @@ exports.manualPriceListUpdate = onCall({
     );
   }
   
-  const res = await processAndSaveProducts(rows, sup);
-  return res;
+  const jobRef = jobId ? db.doc(`/artifacts/${APP_ID}/private/data/importJobs/${jobId}`) : null;
+  try {
+    const res = await processAndSaveProducts(rows, sup);
+    await recordPriceImport({
+      supplierId: sup.id,
+      supplierName: sup.name,
+      source: "file",
+      status: "ok",
+      loaded: res.ok,
+      unrecognized: (Number(unrecognized) || 0) + (Number(res.skipped) || 0),
+      filteredOut: res.filteredOut,
+      removed: res.removed,
+      total: (Number(res.total) || 0) + (Number(unrecognized) || 0),
+    });
+    if (jobRef) {
+      await jobRef.set({
+        status: "completed",
+        completedAt: FieldValue.serverTimestamp(),
+        result: res,
+      }, { merge: true });
+    }
+    return res;
+  } catch (e) {
+    await recordPriceImport({
+      supplierId: sup.id,
+      supplierName: sup.name,
+      source: "file",
+      status: "failed",
+      unrecognized: Number(unrecognized) || 0,
+      error: e.message || String(e),
+    });
+    if (jobRef) {
+      try {
+        await jobRef.set({
+          status: "failed",
+          completedAt: FieldValue.serverTimestamp(),
+          error: e.message || String(e),
+        }, { merge: true });
+      } catch (updateError) {
+        logger.warn("Failed to update manual import job", { jobId, error: updateError.message });
+      }
+    }
+    throw e instanceof HttpsError ? e : new HttpsError("internal", e.message || "Не вдалося імпортувати прайс");
+  }
 });
 
 // Функція для перевірки чи потрібно завантажувати прайс за розкладом
@@ -681,8 +764,7 @@ exports.priceUpdateScheduler = onSchedule(
         const { name, priceListUrl, autoUpdate, schedule, lastUpdateTime, updateMethod } = d.data() || {};
         
         // Пошта — окремий канал. URL-розклад для таких постачальників не запускаємо.
-        if (updateMethod === "email") continue;
-        // Пропускаємо якщо немає URL або autoUpdate вимкнено
+        if (updateMethod !== "auto_url") continue;
         if (!name || !priceListUrl || autoUpdate === false) continue;
         
         // Перевіряємо чи потрібно завантажувати (перевірка розкладу + чи не завантажували сьогодні)
@@ -702,13 +784,31 @@ exports.priceUpdateScheduler = onSchedule(
         try {
           // строгий парсер: "Бренд","id","назва","кількість","Ціна"
           const rows = await parseCsvFromUrlUtf8_STRICT(priceListUrl);
-          await processAndSaveProducts(rows, { id: d.id, name });
+          const result = await processAndSaveProducts(rows, { id: d.id, name });
+          await recordPriceImport({
+            supplierId: d.id,
+            supplierName: name,
+            source: "url",
+            status: "ok",
+            loaded: result.ok,
+            unrecognized: result.skipped,
+            filteredOut: result.filteredOut,
+            removed: result.removed,
+            total: result.total,
+          });
           
           // Оновлюємо lastUpdateTime
           await d.ref.update({ 
             lastUpdateTime: FieldValue.serverTimestamp() 
           });
         } catch (e) {
+          await recordPriceImport({
+            supplierId: d.id,
+            supplierName: name,
+            source: "url",
+            status: "failed",
+            error: e.message,
+          });
           logger.error("priceUpdateScheduler: failed for supplier", { 
             supplier: name, 
             error: e.message

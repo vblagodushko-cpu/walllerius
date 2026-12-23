@@ -350,7 +350,7 @@ function ColumnMapModal({ headers, rows, supplier, onCancel, onConfirm }) {
 }
 
 /** ---------- Supplier settings modal ---------- */
-function SupplierModal({ initial, onClose, onSaved, setStatus }) {
+function SupplierModal({ initial, onClose, onSaved, setStatus, onUploadFile, onFetchMail, onUpdateUrl }) {
   const [name, setName] = useState(initial?.name || "");
   const [comment, setComment] = useState(initial?.comment || "");
   const [updateMethod, setUpdateMethod] = useState(initial?.updateMethod || "manual"); // manual | auto_url | email
@@ -458,29 +458,37 @@ function SupplierModal({ initial, onClose, onSaved, setStatus }) {
     }
   };
 
-  const save = async (e) => {
-  e.preventDefault();
+  const persist = async (e, closeAfter) => {
+  if (e?.preventDefault) e.preventDefault();
   try {
-    // Валідація: якщо увімкнено автоматичне оновлення, має бути обрано хоча б один день
+    if (!name.trim()) {
+      setStatus?.({ type: "error", message: "Вкажіть назву постачальника" });
+      return null;
+    }
     if (updateMethod === "auto_url" && autoUpdate && scheduleDays.length === 0) {
       setStatus?.({ type: "error", message: "Оберіть хоча б один день тижня для автоматичного оновлення" });
-      return;
+      return null;
     }
     if (updateMethod === "email" && !mailFrom.trim()) {
       setStatus?.({ type: "error", message: "Вкажіть адресу відправника прайсу" });
-      return;
+      return null;
+    }
+    if (updateMethod === "auto_url" && !priceListUrl.trim()) {
+      setStatus?.({ type: "error", message: "Вкажіть посилання на прайс" });
+      return null;
     }
 
     const id = initial?.id || doc(collection(db, `/artifacts/${appId}/public/data/suppliers`)).id;
 
-    // 1) сам постачальник
-    const scheduleToSave = autoUpdate ? generateScheduleFromUI() : null;
-    await setDoc(doc(db, `/artifacts/${appId}/public/data/suppliers`, id), {
-      id, name, comment, updateMethod, priceListUrl, schedule: scheduleToSave, autoUpdate,
+    const scheduleToSave = updateMethod === "auto_url" && autoUpdate ? generateScheduleFromUI() : null;
+    const saved = {
+      id, name, comment, updateMethod, priceListUrl: priceListUrl.trim(), schedule: scheduleToSave,
+      autoUpdate: updateMethod === "auto_url" ? autoUpdate : false,
       mailFrom: mailFrom.trim(),
       mailSubject: mailSubject.trim(),
-      filterPriceListByMasterData: filterPriceListByMasterData || false
-    }, { merge: true });
+      filterPriceListByMasterData: filterPriceListByMasterData || false,
+    };
+    await setDoc(doc(db, `/artifacts/${appId}/public/data/suppliers`, id), saved, { merge: true });
 
     // 2) правила ціноутворення — пишемо і map, і плоскі UA-ключі + supplierId
     const rulesMap = {
@@ -498,17 +506,28 @@ function SupplierModal({ initial, onClose, onSaved, setStatus }) {
       ...rulesMap
     }, { merge: true });
 
-    setStatus?.({ type: "success", message: "Налаштування збережено." });
     onSaved?.();
-    onClose();
+    if (closeAfter) {
+      setStatus?.({ type: "success", message: "Налаштування збережено." });
+      onClose();
+    }
+    return { ...(initial || {}), ...saved };
   } catch (e2) {
     setStatus?.({ type: "error", message: e2?.message || "Помилка збереження" });
+    return null;
   }
 };
 
+  const startLoad = async (action) => {
+    const saved = await persist(null, false);
+    if (!saved) return;
+    onClose();
+    action(saved);
+  };
+
   return (
     <Modal title={initial ? "Налаштувати постачальника" : "Додати постачальника"} onClose={onClose}>
-      <form onSubmit={save} className="space-y-4">
+      <form onSubmit={(e) => persist(e, true)} className="space-y-4">
         <div>
           <label className="block text-sm">Назва</label>
           <input className="mt-1 w-full p-2 border rounded" value={name} onChange={e=>setName(e.target.value)} required />
@@ -558,51 +577,66 @@ function SupplierModal({ initial, onClose, onSaved, setStatus }) {
           </p>
         </div>
 
-        {/* Update method/URL — інформаційний блок (кнопки винесені у список) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t pt-4">
+        <div className="border-t pt-4 space-y-4">
           <div>
-            <label className="block text-sm">Метод оновлення</label>
+            <label className="block text-sm">Спосіб завантаження прайсу</label>
             <select className="mt-1 w-full p-2 border rounded" value={updateMethod} onChange={e=>setUpdateMethod(e.target.value)}>
-              <option value="manual">Файл (.csv/.xlsx)</option>
-              <option value="auto_url">URL (авто)</option>
+              <option value="manual">Файл</option>
+              <option value="auto_url">Посилання</option>
               <option value="email">Пошта</option>
             </select>
           </div>
-          <div>
-            <label className="block text-sm">URL прайсу (для авто)</label>
-            <input className="mt-1 w-full p-2 border rounded" value={priceListUrl} onChange={e=>setPriceListUrl(e.target.value)} placeholder="https://..." />
-          </div>
-        </div>
 
-        {/* Автоматичне оновлення та розклад */}
-        {updateMethod === "email" && (
-          <div className="border-t pt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm">Адреса відправника</label>
-              <input
-                className="mt-1 w-full p-2 border rounded"
-                value={mailFrom}
-                onChange={(e) => setMailFrom(e.target.value)}
-                placeholder="info@supplier.com"
-              />
+          {updateMethod === "manual" && (
+            <div className="space-y-3">
+              <p className="text-xs text-slate-500">
+                Прайс завантажується файлом Excel або CSV. Колонки зіставляються у вікні відповідності.
+              </p>
+              <button type="button" className={secondary} onClick={() => startLoad(onUploadFile)}>
+                Завантажити файл
+              </button>
             </div>
-            <div>
-              <label className="block text-sm">Тема листа містить</label>
-              <input
-                className="mt-1 w-full p-2 border rounded"
-                value={mailSubject}
-                onChange={(e) => setMailSubject(e.target.value)}
-                placeholder="необов’язково"
-              />
+          )}
+
+          {updateMethod === "email" && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm">Адреса відправника</label>
+                <input
+                  className="mt-1 w-full p-2 border rounded"
+                  value={mailFrom}
+                  onChange={(e) => setMailFrom(e.target.value)}
+                  placeholder="info@supplier.com"
+                />
+              </div>
+              <div>
+                <label className="block text-sm">Тема листа містить</label>
+                <input
+                  className="mt-1 w-full p-2 border rounded"
+                  value={mailSubject}
+                  onChange={(e) => setMailSubject(e.target.value)}
+                  placeholder="необов’язково"
+                />
+              </div>
+              <p className="sm:col-span-2 text-xs text-slate-500">
+                Нові листи з Excel або CSV забираються щогодини в будні. Колонки беруться зі збереженого зіставлення.
+              </p>
+              <button type="button" className={secondary} onClick={() => startLoad(onFetchMail)}>
+                Забрати з пошти
+              </button>
             </div>
-            <p className="sm:col-span-2 text-xs text-slate-500">
-              Нові листи з Excel або CSV забираються щогодини в будні. Колонки беруться зі збереженого зіставлення.
-            </p>
-          </div>
-        )}
+          )}
+        </div>
 
         {updateMethod === "auto_url" && (
           <div className="border-t pt-4 space-y-4">
+            <div>
+              <label className="block text-sm">Посилання на прайс</label>
+              <input className="mt-1 w-full p-2 border rounded" value={priceListUrl} onChange={e=>setPriceListUrl(e.target.value)} placeholder="https://..." />
+            </div>
+            <button type="button" className={secondary} onClick={() => startLoad(onUpdateUrl)}>
+              Оновити зараз
+            </button>
             <label className="flex items-center gap-2 cursor-pointer">
               <input 
                 type="checkbox" 
@@ -1189,7 +1223,8 @@ export default function SuppliersPage({ setStatus }) {
       call({ 
         supplier: { id: s.id, name: s.name }, 
         data,
-        jobId 
+        jobId,
+        unrecognized: skippedCount,
       }).catch((error) => {
         console.error("Помилка запуску ручного імпорту", error);
         setStatus?.({ type: "error", message: error?.message || "Помилка запуску імпорту" });
@@ -1300,6 +1335,9 @@ export default function SuppliersPage({ setStatus }) {
           onClose={()=>setEditing(null)}
           onSaved={load}
           setStatus={setStatus}
+          onUploadFile={triggerFilePick}
+          onFetchMail={fetchFromMail}
+          onUpdateUrl={updateFromUrl}
         />
       )}
 
@@ -1337,38 +1375,17 @@ export default function SuppliersPage({ setStatus }) {
                       </span>
                     ))}
                   </div>
-                  {s.schedule && (
+                  <div className="text-xs text-slate-500 mt-1">
+                    Прайс: {s.updateMethod === "email" ? "пошта" : s.updateMethod === "auto_url" ? "посилання" : "файл"}
+                  </div>
+                  {s.updateMethod === "auto_url" && s.schedule && (
                     <div className="text-xs text-blue-600 mt-1">
-                      📅 Розклад: <code className="bg-blue-50 px-1 rounded">{s.schedule}</code>
+                      Розклад: <code className="bg-blue-50 px-1 rounded">{s.schedule}</code>
                     </div>
                   )}
                 </div>
                 <div className="flex gap-2 flex-wrap">
                   <button className={secondary + " text-sm"} onClick={()=>setEditing(s)}>Налаштувати</button>
-                  <button className={secondary + " text-sm"} onClick={()=>triggerFilePick(s)}>Завантажити прайс</button>
-                  <button
-                    className={`${secondary} text-sm ${!s.mailFrom || mailBusy.has(s.id) ? "opacity-60 cursor-not-allowed" : ""}`}
-                    onClick={() => s.mailFrom && !mailBusy.has(s.id) ? fetchFromMail(s) : null}
-                    disabled={!s.mailFrom || mailBusy.has(s.id)}
-                    title={s.mailFrom ? "" : "Вкажіть адресу відправника в картці постачальника"}
-                  >
-                    {mailBusy.has(s.id) ? "Читаю пошту…" : "Забрати з пошти"}
-                  </button>
-                  <button
-                    className={`${secondary} text-sm ${!s.priceListUrl || updatingUrls.has(s.id) ? "opacity-60 cursor-not-allowed" : ""}`}
-                    onClick={()=>s.priceListUrl && !updatingUrls.has(s.id) ? updateFromUrl(s) : null}
-                    title={s.priceListUrl ? (updatingUrls.has(s.id) ? "Оновлення в процесі..." : "") : "Вкажіть URL у налаштуваннях постачальника"}
-                    disabled={!s.priceListUrl || updatingUrls.has(s.id)}
-                  >
-                    {updatingUrls.has(s.id) ? (
-                      <span className="flex items-center gap-2">
-                        <span className="animate-spin rounded-full h-3 w-3 border-b-2 border-current"></span>
-                        Оновлення...
-                      </span>
-                    ) : (
-                      "Оновити прайс (URL)"
-                    )}
-                  </button>
                   <button className={danger + " text-sm"} onClick={()=>removeSupplier(s)}>Видалити</button>
                 </div>
               </div>
