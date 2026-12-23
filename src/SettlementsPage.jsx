@@ -224,6 +224,11 @@ const SettlementsPage = ({
 
   const hasSaldo = useMemo(() => rows.some((r) => r.balanceAfter !== undefined && r.balanceAfter !== null), [rows]);
   const currentBalance = Number(balances?.[currencyFilter] || 0);
+  // У журналі додатне сальдо означає борг. На екрані знак той самий, що в «Поточному балансі»: мінус — борг.
+  const closingRow = rows.find((r) => r.balanceAfter !== undefined && r.balanceAfter !== null) || null;
+  const closingBalance = closingRow ? -num(closingRow.balanceAfter) : null;
+  const balanceTone = (value) => (value < 0 ? "text-red-700" : value > 0 ? "text-green-700" : "text-gray-800");
+  const balanceWord = (value) => (value < 0 ? "борг" : value > 0 ? "переплата" : "");
 
   const handleExport = async () => {
     try {
@@ -380,9 +385,23 @@ const SettlementsPage = ({
           </button>
         </div>
 
-        <div className="text-sm text-gray-600">
-          Поточний баланс {currencyFilter}:{" "}
-          <b className={currentBalance >= 0 ? "text-green-700" : "text-red-700"}>{currentBalance.toFixed(2)}</b>
+        <div className="text-sm text-gray-600 space-y-1">
+          <div>
+            Поточний баланс {currencyFilter}:{" "}
+            <b className={balanceTone(currentBalance)}>{currentBalance.toFixed(2)}</b>
+            {balanceWord(currentBalance) ? (
+              <span className={`ml-2 text-xs ${balanceTone(currentBalance)}`}>{balanceWord(currentBalance)}</span>
+            ) : null}
+          </div>
+          {closingBalance != null && (
+            <div>
+              Кінцеве сальдо {currencyFilter}:{" "}
+              <b className={balanceTone(closingBalance)}>{closingBalance.toFixed(2)}</b>
+              {balanceWord(closingBalance) ? (
+                <span className={`ml-2 text-xs ${balanceTone(closingBalance)}`}>{balanceWord(closingBalance)}</span>
+              ) : null}
+            </div>
+          )}
         </div>
       </div>
 
@@ -417,7 +436,14 @@ const SettlementsPage = ({
                 </td>
                 <td className="p-2 text-right">{r.income > 0 ? num(r.income).toFixed(2) : ""}</td>
                 <td className="p-2 text-right">{r.expense > 0 ? num(r.expense).toFixed(2) : ""}</td>
-                {hasSaldo && <td className="p-2 text-right">{num(r.balanceAfter).toFixed(2)}</td>}
+                {hasSaldo && (
+                  <td className={`p-2 text-right ${r.balanceAfter !== undefined && r.balanceAfter !== null ? balanceTone(-num(r.balanceAfter)) : ""}`}>
+                    <div className="font-semibold">{r.balanceAfter !== undefined && r.balanceAfter !== null ? num(r.balanceAfter).toFixed(2) : ""}</div>
+                    {balanceWord(-num(r.balanceAfter)) ? (
+                      <div className="text-xs">{balanceWord(-num(r.balanceAfter))}</div>
+                    ) : null}
+                  </td>
+                )}
                 <td className="p-2">{r.currency || currencyFilter}</td>
               </tr>
             ))}
