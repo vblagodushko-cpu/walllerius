@@ -381,6 +381,8 @@ async function processAndSaveProducts(rows, supplier) {
   return { ok, skipped, removed, filteredOut, total: rows.length };
 }
 
+exports.processAndSaveProducts = processAndSaveProducts;
+
 async function parseCsvFromUrlUtf8_STRICT(url) {
   // Підтримує http:// і https://
   const resp = await axios.get(url, { responseType: "arraybuffer", timeout: 30000 });
@@ -676,8 +678,10 @@ exports.priceUpdateScheduler = onSchedule(
       
       // Збираємо всіх постачальників яких потрібно оновити
       for (const d of snap.docs) {
-        const { name, priceListUrl, autoUpdate, schedule, lastUpdateTime } = d.data() || {};
+        const { name, priceListUrl, autoUpdate, schedule, lastUpdateTime, updateMethod } = d.data() || {};
         
+        // Пошта — окремий канал. URL-розклад для таких постачальників не запускаємо.
+        if (updateMethod === "email") continue;
         // Пропускаємо якщо немає URL або autoUpdate вимкнено
         if (!name || !priceListUrl || autoUpdate === false) continue;
         

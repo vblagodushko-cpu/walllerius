@@ -2200,13 +2200,19 @@ exports.pruneBrandSynonymsFromCache = require("./brandMerge").pruneBrandSynonyms
 
 // Compose other modules (auth / suppliers / ukrsklad / settlements)
 try { Object.assign(exports, require("./auth")); } catch (e) { logger.warn("auth module not found", String(e)); }
-try { Object.assign(exports, require("./suppliers")); } catch (e) { logger.warn("suppliers module not found", String(e)); }
+try {
+  const suppliers = require("./suppliers");
+  const functionsOnly = { ...suppliers };
+  delete functionsOnly.processAndSaveProducts;
+  Object.assign(exports, functionsOnly);
+} catch (e) { logger.warn("suppliers module not found", String(e)); }
 try { Object.assign(exports, require("./ukrsklad")); } catch (e) { logger.warn("ukrsklad module not found", String(e)); }
 try { Object.assign(exports, require("./settlements")); } catch (e) { logger.warn("settlements module not found", String(e)); }
 try { Object.assign(exports, require("./warehouse")); } catch (e) { logger.warn("warehouse module not found", String(e)); }
 try { Object.assign(exports, require("./adminExport")); } catch (e) { logger.warn("adminExport module not found", String(e)); }
 try { Object.assign(exports, require("./clientPriceList")); } catch (e) { logger.warn("clientPriceList module not found", String(e)); }
 try { Object.assign(exports, require("./priceMail")); } catch (e) { logger.warn("priceMail module not found", String(e)); }
+try { Object.assign(exports, require("./supplierMail")); } catch (e) { logger.warn("supplierMail module not found", String(e)); }
 try { Object.assign(exports, require("./aiEnrichment")); } catch (e) { logger.warn("aiEnrichment module not found", String(e)); }
 try { Object.assign(exports, require("./masterDataExcel")); } catch (e) { logger.warn("masterDataExcel module not found", String(e)); }
 try { Object.assign(exports, require("./ukrIngest")); } catch (e) { logger.warn("ukrIngest module not found", String(e)); }
