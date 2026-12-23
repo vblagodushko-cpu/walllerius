@@ -290,14 +290,17 @@ exports.supplierMailScheduler = onSchedule({
       const result = await runSupplierMail(docSnap.id, { onlyNew: true });
       logger.info("supplier mail", { supplier: data.name, result: result.imported ? "imported" : result.reason || "preview" });
     } catch (error) {
-      await recordPriceImport({
-        supplierId: docSnap.id,
-        supplierName: data.name,
-        source: "email",
-        status: "failed",
-        error: error.message,
-      });
-      logger.error("supplier mail failed", { supplier: data.name, message: error.message });
+      const message = error.message || String(error);
+      if (!message.includes("не знайдено")) {
+        await recordPriceImport({
+          supplierId: docSnap.id,
+          supplierName: data.name,
+          source: "email",
+          status: "failed",
+          error: message,
+        });
+      }
+      logger.error("supplier mail failed", { supplier: data.name, message });
     }
   }
 });

@@ -351,6 +351,7 @@ function ColumnMapModal({ headers, rows, supplier, onCancel, onConfirm }) {
 
 /** ---------- Supplier settings modal ---------- */
 function SupplierModal({ initial, onClose, onSaved, setStatus, onUploadFile, onFetchMail, onUpdateUrl }) {
+  const [supplierId] = useState(() => initial?.id || doc(collection(db, `/artifacts/${appId}/public/data/suppliers`)).id);
   const [name, setName] = useState(initial?.name || "");
   const [comment, setComment] = useState(initial?.comment || "");
   const [updateMethod, setUpdateMethod] = useState(initial?.updateMethod || "manual"); // manual | auto_url | email
@@ -458,9 +459,7 @@ function SupplierModal({ initial, onClose, onSaved, setStatus, onUploadFile, onF
     }
   };
 
-  const persist = async (e, closeAfter) => {
-  if (e?.preventDefault) e.preventDefault();
-  try {
+  const buildSaved = () => {
     if (!name.trim()) {
       setStatus?.({ type: "error", message: "Вкажіть назву постачальника" });
       return null;
@@ -477,17 +476,22 @@ function SupplierModal({ initial, onClose, onSaved, setStatus, onUploadFile, onF
       setStatus?.({ type: "error", message: "Вкажіть посилання на прайс" });
       return null;
     }
-
-    const id = initial?.id || doc(collection(db, `/artifacts/${appId}/public/data/suppliers`)).id;
-
     const scheduleToSave = updateMethod === "auto_url" && autoUpdate ? generateScheduleFromUI() : null;
-    const saved = {
-      id, name, comment, updateMethod, priceListUrl: priceListUrl.trim(), schedule: scheduleToSave,
+    return {
+      id: supplierId, name, comment, updateMethod, priceListUrl: priceListUrl.trim(), schedule: scheduleToSave,
       autoUpdate: updateMethod === "auto_url" ? autoUpdate : false,
       mailFrom: mailFrom.trim(),
       mailSubject: mailSubject.trim(),
       filterPriceListByMasterData: filterPriceListByMasterData || false,
     };
+  };
+
+  const persist = async (e, closeAfter) => {
+  if (e?.preventDefault) e.preventDefault();
+  try {
+    const saved = buildSaved();
+    if (!saved) return null;
+    const id = saved.id;
     await setDoc(doc(db, `/artifacts/${appId}/public/data/suppliers`, id), saved, { merge: true });
 
     // 2) правила ціноутворення — пишемо і map, і плоскі UA-ключі + supplierId
@@ -592,7 +596,12 @@ function SupplierModal({ initial, onClose, onSaved, setStatus, onUploadFile, onF
               <p className="text-xs text-slate-500">
                 Прайс завантажується файлом Excel або CSV. Колонки зіставляються у вікні відповідності.
               </p>
-              <button type="button" className={secondary} onClick={() => startLoad(onUploadFile)}>
+              <button type="button" className={secondary} onClick={() => {
+                const saved = buildSaved();
+                if (!saved) return;
+                onUploadFile?.({ ...(initial || {}), ...saved });
+                persist(null, true);
+              }}>
                 Завантажити файл
               </button>
             </div>

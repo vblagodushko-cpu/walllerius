@@ -119,7 +119,9 @@ export default function PriceImportHistory() {
             ))}
             {!loading && visible.length === 0 ? (
               <tr>
-                <td className="p-4 text-center text-slate-500" colSpan={5}>Записів ще немає</td>
+                <td className="p-4 text-center text-slate-500" colSpan={5}>
+                  {hasMore ? "У завантажених записах цього способу немає. Покажіть ще." : "Записів ще немає"}
+                </td>
               </tr>
             ) : null}
           </tbody>

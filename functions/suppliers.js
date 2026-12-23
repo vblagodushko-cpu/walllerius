@@ -421,9 +421,16 @@ async function parseCsvFromUrlUtf8_STRICT(url) {
   // Очікуємо 5 колонок у такому порядку:
   // 0: Бренд, 1: id, 2: назва, 3: кількість, 4: Ціна
   const rows = [];
+  let unrecognized = 0;
   for (const r of parsed.data) {
-    if (!Array.isArray(r)) continue;
-    if (r.length < 5) continue;
+    if (!Array.isArray(r)) {
+      unrecognized += 1;
+      continue;
+    }
+    if (r.length < 5) {
+      unrecognized += 1;
+      continue;
+    }
 
     // Можливий заголовок у першому рядку — пропустимо його
     const maybeHeader = (val) => String(val ?? "").trim().toLowerCase();
@@ -450,12 +457,15 @@ async function parseCsvFromUrlUtf8_STRICT(url) {
     const price = Number(priceStr || "0") || 0;
 
     // пропускаємо порожні рядки
-    if (!brand || !id) continue;
+    if (!brand || !id) {
+      unrecognized += 1;
+      continue;
+    }
 
     rows.push({ brand, id, name, stock, price });
   }
 
-  return rows;
+  return { rows, unrecognized };
 }
 exports.importSupplierCsv = onCall({ 
   region: REGION, 
@@ -487,7 +497,9 @@ exports.importSupplierCsv = onCall({
 
   try {
   // читаємо CSV строго за порядком колонок
-  const rows = await parseCsvFromUrlUtf8_STRICT(url);
+  const parsed = await parseCsvFromUrlUtf8_STRICT(url);
+  const rows = parsed.rows;
+  const unrecognizedFromFile = parsed.unrecognized;
 
   // Ліміт: 100К при фільтрі по мастерданих, 3К — стандарт
   const supplierId = String(supplier?.id || supplier?.name || "url");
@@ -523,10 +535,10 @@ exports.importSupplierCsv = onCall({
     source: "url",
     status: "ok",
     loaded: result.ok,
-    unrecognized: result.skipped,
+    unrecognized: unrecognizedFromFile + (Number(result.skipped) || 0),
     filteredOut: result.filteredOut,
     removed: result.removed,
-    total: result.total,
+    total: (Number(result.total) || 0) + unrecognizedFromFile,
   });
     
     // Оновлюємо job з результатом
@@ -783,7 +795,8 @@ exports.priceUpdateScheduler = onSchedule(
       for (const { doc: d, name, priceListUrl } of suppliersToUpdate) {
         try {
           // строгий парсер: "Бренд","id","назва","кількість","Ціна"
-          const rows = await parseCsvFromUrlUtf8_STRICT(priceListUrl);
+          const parsed = await parseCsvFromUrlUtf8_STRICT(priceListUrl);
+          const rows = parsed.rows;
           const result = await processAndSaveProducts(rows, { id: d.id, name });
           await recordPriceImport({
             supplierId: d.id,
@@ -791,10 +804,10 @@ exports.priceUpdateScheduler = onSchedule(
             source: "url",
             status: "ok",
             loaded: result.ok,
-            unrecognized: result.skipped,
+            unrecognized: parsed.unrecognized + (Number(result.skipped) || 0),
             filteredOut: result.filteredOut,
             removed: result.removed,
-            total: result.total,
+            total: (Number(result.total) || 0) + parsed.unrecognized,
           });
           
           // Оновлюємо lastUpdateTime
