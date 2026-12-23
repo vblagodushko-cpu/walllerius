@@ -2,7 +2,8 @@
 import React, { useEffect, useState } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
 import { doc, onSnapshot } from "firebase/firestore";
-import { auth, db } from "../firebase-config";
+import { httpsCallable } from "firebase/functions";
+import { auth, db, functions } from "../firebase-config";
 import AdminLayout from "./components/AdminLayout.jsx";
 import TopNav from "./components/TopNav.jsx";
 import OrdersPage from "./pages/OrdersPage.jsx";
@@ -41,6 +42,7 @@ const NAV = [
 
 export default function AdminApp() {
   const [user, setUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
   const [active, setActive] = useState("orders");
   const [clientsEntry, setClientsEntry] = useState({ tab: "receivables", nonce: 0 });
   const [orderCounts, setOrderCounts] = useState({ new: 0, partial: 0 });
@@ -56,7 +58,29 @@ export default function AdminApp() {
   }, [status]);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => setUser(u));
+    const unsub = onAuthStateChanged(auth, async (u) => {
+      if (!u) {
+        setUser(null);
+        setAuthChecked(true);
+        return;
+      }
+      try {
+        const syncResult = await httpsCallable(functions, "syncAdminClaim")();
+        if (syncResult?.data?.admin === false) {
+          await signOut(auth);
+          setUser(null);
+          return;
+        }
+        await u.getIdToken(true);
+        setUser(u);
+      } catch (error) {
+        logger.warn("Admin claim check failed", error);
+        await signOut(auth);
+        setUser(null);
+      } finally {
+        setAuthChecked(true);
+      }
+    });
     return () => unsub();
   }, []);
 
@@ -147,6 +171,14 @@ export default function AdminApp() {
       </button>
     </div>
   ) : null;
+
+  if (!authChecked) {
+    return (
+      <AdminLayout title="Project ROZA — Адмін" right={null}>
+        <div className="min-h-[60vh] grid place-items-center text-gray-500">Перевірка доступу…</div>
+      </AdminLayout>
+    );
+  }
 
   if (!user) {
     return (
