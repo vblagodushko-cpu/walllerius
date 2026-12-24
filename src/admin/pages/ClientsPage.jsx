@@ -718,7 +718,6 @@ function ReceivablesTab() {
           <thead className="bg-gray-50 text-left text-gray-500">
             <tr>
               <th className="p-2">Клієнт</th>
-              <th className="p-2">Напрям</th>
               <th className="p-2 text-right">
                 <button type="button" className="font-medium" onClick={() => toggleSort("UAH")}>{includeCredit ? "Борг / переплата UAH" : "Борг UAH"}{sortMark("UAH")}</button>
               </th>
@@ -727,6 +726,7 @@ function ReceivablesTab() {
               </th>
               <th className="p-2">Оновлено</th>
               <th className="p-2">Телефон</th>
+              <th className="p-2">Напрям</th>
             </tr>
           </thead>
           <tbody>
@@ -740,7 +740,6 @@ function ReceivablesTab() {
                   <div className="font-medium">{row.name || row.clientId}</div>
                   <div className="text-xs text-slate-500">{row.clientId}</div>
                 </td>
-                <td className="p-2 whitespace-nowrap">{row.address || "—"}</td>
                 <td className="p-2 text-right">
                   <BalanceCell owed={row.owed?.UAH} credit={row.credit?.UAH} showCredit={includeCredit} />
                 </td>
@@ -751,6 +750,7 @@ function ReceivablesTab() {
                   {row.updatedAt ? new Date(row.updatedAt).toLocaleString("uk-UA", { timeZone: "Europe/Kyiv" }) : "—"}
                 </td>
                 <td className="p-2 whitespace-nowrap">{row.phone || "—"}</td>
+                <td className="p-2 whitespace-nowrap">{row.address || "—"}</td>
               </tr>
             ))}
             {!loading && visible.length === 0 ? (
