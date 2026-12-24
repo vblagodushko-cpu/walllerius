@@ -54,6 +54,7 @@ const str = (x, max = 400) => (x == null ? "" : String(x)).slice(0, max);
 const path = require("path");
 const Papa = require("papaparse");
 const iconv = require("iconv-lite");
+const { resolveDocClientCode } = require("./docClientCode");
 
 function makeDocKey({ type, docNumber, clientCode, currency }) {
   return `${String(type).trim()}__${String(docNumber).trim().toUpperCase()}__${String(clientCode).trim()}__${String(currency).trim().toUpperCase()}`;
@@ -1350,19 +1351,26 @@ exports.getDocDetails = onCall({ region: REGION, cors: true }, async (request) =
     throw new HttpsError("invalid-argument", "Вкажіть: type, docNumber, currency.");
   }
 
-  // 2) Використовуємо uid напряму як clientCode з fallback на clientsAuth
-  let code = String(uid).trim();
-  try {
-    const mapRef = db.doc(`/artifacts/${APP_ID}/private/data/clientsAuth/${uid}`);
-    const mapSnap = await mapRef.get();
-    const codeFromAuth = String(mapSnap.get("code") || "").trim();
-    if (codeFromAuth) {
-      code = codeFromAuth;
+  // 2) Клієнт бачить лише свій код з clientsAuth. Адмін може відкрити накладну клієнта з дебіторки.
+  const isAdmin = request.auth?.token?.admin === true;
+  let authCode = "";
+  if (!isAdmin) {
+    try {
+      const mapRef = db.doc(`/artifacts/${APP_ID}/private/data/clientsAuth/${uid}`);
+      const mapSnap = await mapRef.get();
+      authCode = String(mapSnap.get("code") || "").trim();
+    } catch (e) {
+      logger.warn(`Could not read clientCode from clientsAuth for ${uid}, using uid directly`);
     }
-  } catch (e) {
-    // Якщо не вдалося прочитати з clientsAuth, використовуємо uid
-    logger.warn(`Could not read clientCode from clientsAuth for ${uid}, using uid directly`);
   }
+  const resolved = resolveDocClientCode({
+    isAdmin,
+    uid,
+    authCode,
+    requestedClientId: request.data?.clientId,
+  });
+  if (resolved.error) throw new HttpsError("invalid-argument", "Некоректний клієнт.");
+  const code = resolved.code;
 
   // 2) Перевірка існування клієнта
   const clientSnap = await db.doc(`/artifacts/${APP_ID}/public/data/clients/${code}`).get();
@@ -1438,7 +1446,7 @@ exports.getDocDetails = onCall({ region: REGION, cors: true }, async (request) =
   await db.collection(`/artifacts/${APP_ID}/private/security/auditLogs`).add({
     at: FieldValue.serverTimestamp(),
     uid, clientCode: code, docNumber: num, currency: cur, type: t,
-    status: "ok", source
+    status: "ok", source, asAdmin: resolved.asAdmin === true
   });
 
   return { items, cached: false };

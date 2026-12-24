@@ -193,11 +193,13 @@ const SettlementsPage = ({
         setLoadingDoc(true);
         setDocMeta({ number: row.docNumber, currency: row.currency || currencyFilter, date: row.date });
 
-        // clientCode не потрібен - backend бере його з /private/data/clientsAuth/{uid}
+        // Для клієнта код береться з clientsAuth і поле clientId ігнорується.
+        // Для адміна в дебіторці clientId — картка боржника, чию накладну відкривають.
         const resp = await httpsCallable(functions, "getDocDetails")({
           type: 1,
           docNumber: row.docNumber,
           currency: row.currency || currencyFilter,
+          clientId: clientCode,
         });
         setDocLines(resp?.data?.items ? resp.data.items : []);
         setDocModalOpen(true);
@@ -219,7 +221,7 @@ const SettlementsPage = ({
         setLoadingDoc(false);
       }
     },
-    [currencyFilter]
+    [clientCode, currencyFilter]
   );
 
   const hasSaldo = useMemo(() => rows.some((r) => r.balanceAfter !== undefined && r.balanceAfter !== null), [rows]);
