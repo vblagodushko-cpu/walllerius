@@ -124,7 +124,12 @@ function LoginPage() {
       window.location.replace(PATHS.portal);
     } catch (err) {
       console.error(err);
-      setError(err.message || 'Помилка входу');
+      const code = String(err?.code || '');
+      setError(
+        code.includes('resource-exhausted')
+          ? 'Забагато спроб входу. Спробуйте пізніше.'
+          : 'Невірний телефон або пароль.'
+      );
     } finally {
       setLoading(false);
     }

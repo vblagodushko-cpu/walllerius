@@ -5,6 +5,13 @@ const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getAuth } = require("firebase-admin/auth");
 const bcrypt = require("bcryptjs");
 const { schemas, validateData } = require("./shared/validation");
+const {
+  GENERIC_LOGIN_ERROR,
+  LOGIN_LOCKED_ERROR,
+  loginAttemptKey,
+  nextAttemptState,
+  passwordMatches,
+} = require("./clientLoginGuard");
 
 const db = getFirestore();
 const auth = getAuth();
@@ -22,6 +29,33 @@ const str = (v, max = 500) => {
 };
 const isAdminReq = (req) => (req?.auth?.token || {}).admin === true;
 const privateClientAuthPath = (uid) => `/artifacts/${APP_ID}/private/data/clientsAuth/${uid}`;
+const clientLoginAttemptPath = (key) => `/artifacts/${APP_ID}/private/security/clientLoginAttempts/${key}`;
+
+async function consumeClientLoginAttempt(key) {
+  const ref = db.doc(clientLoginAttemptPath(key));
+  const result = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const next = nextAttemptState(snap.exists ? snap.data() : {}, Date.now());
+    if (!next.allowed) return next;
+    tx.set(
+      ref,
+      { ...next.state, updatedAt: FieldValue.serverTimestamp() },
+      { merge: true }
+    );
+    return next;
+  });
+  if (!result.allowed) {
+    throw new HttpsError("resource-exhausted", LOGIN_LOCKED_ERROR);
+  }
+}
+
+async function clearClientLoginAttempt(key) {
+  try {
+    await db.doc(clientLoginAttemptPath(key)).delete();
+  } catch (e) {
+    console.warn("clearClientLoginAttempt failed:", e?.message || e);
+  }
+}
 
 // 1) Адмін встановлює пароль
 exports.setClientPassword = onCall({ region: REGION, cors: true }, async (req) => {
@@ -73,8 +107,12 @@ exports.clientLogin = onCall({
   maxInstances: 20,
   concurrency: 10
 }, async (req) => {
-  // Validate and clean input data
-  const validatedData = validateData(schemas.clientAuth, req.data, "Client login");
+  let validatedData;
+  try {
+    validatedData = validateData(schemas.clientAuth, req.data, "Client login");
+  } catch {
+    throw new HttpsError("unauthenticated", GENERIC_LOGIN_ERROR);
+  }
   const { password, phone, clientId: rawClientId } = validatedData;
 
   // нормалізація під формат 050xxxxxxx
@@ -87,27 +125,34 @@ exports.clientLogin = onCall({
     return d;
   };
 
-  let clientId = rawClientId;
-  if (!clientId) {
-    const phone10 = normalizePhone10(phone);
-    if (!phone10) throw new HttpsError("invalid-argument", "Телефон має бути у форматі 050XXXXXXX.");
-    const clientsCol = getFirestore().collection(`/artifacts/${APP_ID}/public/data/clients`);
-    const snap = await clientsCol.where("phone", "==", phone10).limit(1).get();
-    if (snap.empty) throw new HttpsError("not-found", "Клієнт за телефоном не знайдений.");
-    const foundDocId = snap.docs[0].id;
-    clientId = foundDocId; // uid == id документа
+  const phone10 = rawClientId ? null : normalizePhone10(phone);
+  if (!rawClientId && !phone10) {
+    throw new HttpsError("unauthenticated", GENERIC_LOGIN_ERROR);
   }
 
-  const ref  = getFirestore().doc(`/artifacts/${APP_ID}/private/data/clientsAuth/${clientId}`);
-  const doc  = await ref.get();
-  if (!doc.exists) throw new HttpsError("not-found", "Обліковий запис не знайдено.");
+  const attemptKey = loginAttemptKey({ phone10, clientId: rawClientId });
+  await consumeClientLoginAttempt(attemptKey);
 
-  const hash = doc.data()?.passwordHash || "";
-  const ok   = hash && (await bcrypt.compare(password, hash));
-  if (!ok) throw new HttpsError("unauthenticated", "Невірний пароль.");
+  let clientId = rawClientId;
+  if (!clientId) {
+    const clientsCol = getFirestore().collection(`/artifacts/${APP_ID}/public/data/clients`);
+    const snap = await clientsCol.where("phone", "==", phone10).limit(1).get();
+    if (!snap.empty) clientId = snap.docs[0].id; // uid == id документа
+  }
+
+  let hash = "";
+  if (clientId) {
+    const ref = getFirestore().doc(`/artifacts/${APP_ID}/private/data/clientsAuth/${clientId}`);
+    const doc = await ref.get();
+    hash = doc.exists ? (doc.data()?.passwordHash || "") : "";
+  }
+
+  const ok = await passwordMatches(password, hash);
+  if (!ok || !clientId) throw new HttpsError("unauthenticated", GENERIC_LOGIN_ERROR);
 
   try { await auth.getUser(clientId); } catch { await auth.createUser({ uid: clientId }); }
   const token = await auth.createCustomToken(clientId, { role: "client" });
+  await clearClientLoginAttempt(attemptKey);
   return { token, uid: clientId };
 });
 
