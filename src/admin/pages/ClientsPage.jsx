@@ -508,7 +508,7 @@ function BalanceCell({ owed, credit, showCredit }) {
   return "—";
 }
 
-const RECEIVABLES_CACHE_KEY = "adminReceivablesCache:v1";
+const RECEIVABLES_CACHE_KEY = "adminReceivablesCache:v2";
 
 function kyivDay(ms) {
   return new Intl.DateTimeFormat("en-CA", {
@@ -562,8 +562,15 @@ function ReceivablesTab() {
   const [sortKey, setSortKey] = useState("UAH");
   const [sortDir, setSortDir] = useState("desc");
   const clientSearch = useClientSearch({ debounceMs: 300, maxResults: null, autoLoad: true });
-  const rows = cache?.rows || [];
+  const cachedRows = cache?.rows || [];
   const totals = cache?.totals || {};
+  const knownClientIds = useMemo(() => {
+    if (!clientSearch.allClientsCache) return null;
+    return new Set(clientSearch.allClientsCache.map((client) => String(client.id)));
+  }, [clientSearch.allClientsCache]);
+  const rows = knownClientIds
+    ? cachedRows.filter((row) => knownClientIds.has(String(row.clientId)))
+    : cachedRows;
   const addressById = useMemo(() => {
     const map = new Map();
     (clientSearch.allClientsCache || []).forEach((client) => {
@@ -626,7 +633,9 @@ function ReceivablesTab() {
     ? directionOptions(listed)
     : { directions: [], hasEmpty: false };
   const visible = (q ? foundClients : listed).filter((row) => rowMatchesDirection(row, direction));
-  const shownTotals = direction ? sumOwed(visible.filter((row) => hasAmounts(row.owed))) : totals;
+  const shownTotals = direction || knownClientIds
+    ? sumOwed((direction ? visible : rows).filter((row) => hasAmounts(row.owed)))
+    : totals;
   const shownCredit = direction || includeCredit
     ? sumCredit(direction ? visible : rows)
     : {};
