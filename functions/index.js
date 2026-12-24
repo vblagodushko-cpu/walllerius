@@ -1802,7 +1802,7 @@ exports.listClientReceivables = onCall({ region: REGION, cors: true }, async (re
       credit,
       updatedAt: row.updatedAt,
     };
-  }).filter((row) => Object.keys(row.owed).length || Object.keys(row.credit).length);
+  }).filter((row) => names.has(row.clientId) && (Object.keys(row.owed).length || Object.keys(row.credit).length));
 
   rows.sort((a, b) => (b.owed.UAH || 0) - (a.owed.UAH || 0) || (b.owed.EUR || 0) - (a.owed.EUR || 0) || String(a.name || a.clientId).localeCompare(String(b.name || b.clientId), "uk"));
 
