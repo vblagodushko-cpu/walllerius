@@ -25,12 +25,35 @@ export function rowMatchesDirection(row, direction) {
   return value === direction;
 }
 
-export function sumOwed(rows) {
+export function hasAmounts(map) {
+  return Object.keys(map || {}).length > 0;
+}
+
+export function listReceivableRows(rows, includeCredit) {
+  return (rows || []).filter((row) => hasAmounts(row?.owed) || (includeCredit && hasAmounts(row?.credit)));
+}
+
+function sumAmounts(rows, key) {
   const totals = {};
   (rows || []).forEach((row) => {
-    Object.entries(row?.owed || {}).forEach(([currency, amount]) => {
+    Object.entries(row?.[key] || {}).forEach(([currency, amount]) => {
       totals[currency] = Math.round(((totals[currency] || 0) + Number(amount || 0)) * 100) / 100;
     });
   });
   return totals;
+}
+
+export function sumOwed(rows) {
+  return sumAmounts(rows, "owed");
+}
+
+export function sumCredit(rows) {
+  return sumAmounts(rows, "credit");
+}
+
+export function receivableSortValue(row, currency, includeCredit) {
+  const owed = Number(row?.owed?.[currency] || 0);
+  if (owed) return owed;
+  if (includeCredit) return -Number(row?.credit?.[currency] || 0);
+  return 0;
 }
