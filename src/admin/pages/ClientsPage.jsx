@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { httpsCallable } from "firebase/functions";
 import { functions } from "../../firebase-config";
 import ClientPricingModal from "../components/ClientPricingModal.jsx";
@@ -6,6 +6,16 @@ import RegistrationRequestsTab from "../components/RegistrationRequestsTab.jsx";
 import Tabs from "../components/Tabs.jsx";
 import { useClientSearch } from "../hooks/useClientSearch.js";
 import SettlementsPage from "../../SettlementsPage.jsx";
+import {
+  NO_DIRECTION,
+  directionOptions,
+  hasAmounts,
+  listReceivableRows,
+  receivableSortValue,
+  rowMatchesDirection,
+  sumCredit,
+  sumOwed,
+} from "../utils/receivablesDirection.js";
 
 const appId = import.meta.env.VITE_PROJECT_ID || "embryo-project";
 const PAGE = 50;
@@ -485,7 +495,20 @@ function money(value) {
   return Number(value || 0).toLocaleString("uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-const RECEIVABLES_CACHE_KEY = "adminReceivablesCache:v1";
+function BalanceCell({ owed, credit, showCredit }) {
+  if (owed) return money(owed);
+  if (showCredit && credit) {
+    return (
+      <span className="text-emerald-700">
+        {money(credit)}
+        <span className="ml-1 text-xs">переплата</span>
+      </span>
+    );
+  }
+  return "—";
+}
+
+const RECEIVABLES_CACHE_KEY = "adminReceivablesCache:v2";
 
 function kyivDay(ms) {
   return new Intl.DateTimeFormat("en-CA", {
@@ -533,12 +556,32 @@ function ReceivablesTab() {
   const [loading, setLoading] = useState(!cache);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
+  const [direction, setDirection] = useState("");
+  const [includeCredit, setIncludeCredit] = useState(false);
   const [opened, setOpened] = useState(null);
   const [sortKey, setSortKey] = useState("UAH");
   const [sortDir, setSortDir] = useState("desc");
   const clientSearch = useClientSearch({ debounceMs: 300, maxResults: null, autoLoad: true });
-  const rows = cache?.rows || [];
+  const cachedRows = cache?.rows || [];
   const totals = cache?.totals || {};
+  const knownClientIds = useMemo(() => {
+    if (!clientSearch.allClientsCache) return null;
+    return new Set(clientSearch.allClientsCache.map((client) => String(client.id)));
+  }, [clientSearch.allClientsCache]);
+  const rows = knownClientIds
+    ? cachedRows.filter((row) => knownClientIds.has(String(row.clientId)))
+    : cachedRows;
+  const addressById = useMemo(() => {
+    const map = new Map();
+    (clientSearch.allClientsCache || []).forEach((client) => {
+      map.set(String(client.id), String(client.address || "").trim());
+    });
+    return map;
+  }, [clientSearch.allClientsCache]);
+  const withDirection = (row) => ({
+    ...row,
+    address: addressById.get(String(row.clientId)) || "",
+  });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -567,7 +610,7 @@ function ReceivablesTab() {
   const balanceById = new Map(rows.map((row) => [row.clientId, row]));
   const q = query.trim().toLowerCase();
   const digits = query.replace(/\D/g, "");
-  const debtors = rows.filter((row) => Object.keys(row.owed || {}).length);
+  const listed = listReceivableRows(rows, includeCredit).map(withDirection);
   const foundClients = q
     ? (clientSearch.allClientsCache || []).filter((client) => (
       String(client.id || "").toLowerCase().includes(q)
@@ -579,15 +622,25 @@ function ReceivablesTab() {
         clientId: client.id,
         name: client.name || "",
         phone: client.phone || "",
+        address: String(client.address || "").trim(),
         owed: balance?.owed || {},
         credit: balance?.credit || {},
         updatedAt: balance?.updatedAt || null,
       };
     })
     : [];
-  const visible = q ? foundClients : debtors;
+  const directions = clientSearch.allClientsCache
+    ? directionOptions(listed)
+    : { directions: [], hasEmpty: false };
+  const visible = (q ? foundClients : listed).filter((row) => rowMatchesDirection(row, direction));
+  const shownTotals = direction || knownClientIds
+    ? sumOwed((direction ? visible : rows).filter((row) => hasAmounts(row.owed)))
+    : totals;
+  const shownCredit = direction || includeCredit
+    ? sumCredit(direction ? visible : rows)
+    : {};
   const sorted = [...visible].sort((a, b) => {
-    const diff = Number(b.owed?.[sortKey] || 0) - Number(a.owed?.[sortKey] || 0);
+    const diff = receivableSortValue(b, sortKey, includeCredit) - receivableSortValue(a, sortKey, includeCredit);
     const signed = sortDir === "desc" ? diff : -diff;
     if (signed) return signed;
     return String(a.name || a.clientId).localeCompare(String(b.name || b.clientId), "uk");
@@ -605,20 +658,53 @@ function ReceivablesTab() {
     <div className="bg-white rounded-2xl shadow p-3 sm:p-4">
       <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-lg font-semibold">Дебіторка</h2>
-        <input
-          className="w-full rounded border p-2 sm:min-w-[280px]"
-          placeholder="Знайти клієнта: назва, телефон або код"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
+          <select
+            className="w-full rounded border p-2 sm:min-w-[180px]"
+            value={direction}
+            onChange={(e) => setDirection(e.target.value)}
+            aria-label="Напрям доставки"
+            disabled={!clientSearch.allClientsCache}
+          >
+            <option value="">Усі напрями</option>
+            {directions.directions.map((item) => (
+              <option key={item} value={item}>{item}</option>
+            ))}
+            {directions.hasEmpty ? <option value={NO_DIRECTION}>Без напряму</option> : null}
+          </select>
+          <input
+            className="w-full rounded border p-2 sm:min-w-[280px]"
+            placeholder="Знайти клієнта: назва, телефон або код"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
       </div>
+      <label className="mb-3 flex w-fit items-center gap-2 text-sm text-slate-700">
+        <input
+          type="checkbox"
+          checked={includeCredit}
+          onChange={(e) => setIncludeCredit(e.target.checked)}
+        />
+        Показувати переплати
+      </label>
       <div className="mb-4 flex flex-wrap gap-2">
         <div className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-900">
-          Борг UAH <b>{money(totals.UAH)}</b>
+          Борг UAH <b>{money(shownTotals.UAH)}</b>
         </div>
         <div className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-900">
-          Борг EUR <b>{money(totals.EUR)}</b>
+          Борг EUR <b>{money(shownTotals.EUR)}</b>
         </div>
+        {includeCredit ? (
+          <>
+            <div className="rounded-xl bg-emerald-50 px-4 py-2 text-sm text-emerald-900">
+              Переплата UAH <b>{money(shownCredit.UAH)}</b>
+            </div>
+            <div className="rounded-xl bg-emerald-50 px-4 py-2 text-sm text-emerald-900">
+              Переплата EUR <b>{money(shownCredit.EUR)}</b>
+            </div>
+          </>
+        ) : null}
         <button type="button" className="rounded-xl bg-slate-100 px-3 py-2 text-sm" onClick={load} disabled={loading}>
           {loading ? "Читаю…" : "Оновити"}
         </button>
@@ -633,13 +719,14 @@ function ReceivablesTab() {
             <tr>
               <th className="p-2">Клієнт</th>
               <th className="p-2 text-right">
-                <button type="button" className="font-medium" onClick={() => toggleSort("UAH")}>Борг UAH{sortMark("UAH")}</button>
+                <button type="button" className="font-medium" onClick={() => toggleSort("UAH")}>{includeCredit ? "Борг / переплата UAH" : "Борг UAH"}{sortMark("UAH")}</button>
               </th>
               <th className="p-2 text-right">
-                <button type="button" className="font-medium" onClick={() => toggleSort("EUR")}>Борг EUR{sortMark("EUR")}</button>
+                <button type="button" className="font-medium" onClick={() => toggleSort("EUR")}>{includeCredit ? "Борг / переплата EUR" : "Борг EUR"}{sortMark("EUR")}</button>
               </th>
               <th className="p-2">Оновлено</th>
               <th className="p-2">Телефон</th>
+              <th className="p-2">Напрям</th>
             </tr>
           </thead>
           <tbody>
@@ -653,16 +740,21 @@ function ReceivablesTab() {
                   <div className="font-medium">{row.name || row.clientId}</div>
                   <div className="text-xs text-slate-500">{row.clientId}</div>
                 </td>
-                <td className="p-2 text-right">{row.owed?.UAH ? money(row.owed.UAH) : "—"}</td>
-                <td className="p-2 text-right">{row.owed?.EUR ? money(row.owed.EUR) : "—"}</td>
+                <td className="p-2 text-right">
+                  <BalanceCell owed={row.owed?.UAH} credit={row.credit?.UAH} showCredit={includeCredit} />
+                </td>
+                <td className="p-2 text-right">
+                  <BalanceCell owed={row.owed?.EUR} credit={row.credit?.EUR} showCredit={includeCredit} />
+                </td>
                 <td className="p-2 whitespace-nowrap text-xs text-slate-500">
                   {row.updatedAt ? new Date(row.updatedAt).toLocaleString("uk-UA", { timeZone: "Europe/Kyiv" }) : "—"}
                 </td>
                 <td className="p-2 whitespace-nowrap">{row.phone || "—"}</td>
+                <td className="p-2 whitespace-nowrap">{row.address || "—"}</td>
               </tr>
             ))}
             {!loading && visible.length === 0 ? (
-              <tr><td className="p-3 text-center text-gray-500" colSpan={5}>{q ? (clientSearch.loading ? "Шукаю клієнтів…" : "Клієнта не знайдено") : "Боржників немає"}</td></tr>
+              <tr><td className="p-3 text-center text-gray-500" colSpan={6}>{q ? (clientSearch.loading ? "Шукаю клієнтів…" : "Клієнта не знайдено") : (direction ? (includeCredit ? "У цьому напрямі боргів і переплат немає" : "У цьому напрямі боржників немає") : (includeCredit ? "Боргів і переплат немає" : "Боржників немає"))}</td></tr>
             ) : null}
           </tbody>
         </table>
@@ -681,7 +773,7 @@ function ReceivablesTab() {
               }}
               client={{ name: opened.name || opened.clientId }}
               user={{ uid: opened.clientId }}
-              initialCurrency={opened.owed?.UAH ? "UAH" : "EUR"}
+              initialCurrency={opened.owed?.UAH || opened.credit?.UAH ? "UAH" : "EUR"}
               showPresets
             />
           </div>
