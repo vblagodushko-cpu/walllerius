@@ -28,6 +28,11 @@ service cloud.firestore {
         allow create: if isAdmin(); // Дозволити створення на фронтенді
         allow update, delete: if false; // Оновлення тільки через Cloud Functions
       }
+
+      match /private/data/priceImports/{importId} {
+        allow read: if isAdmin();
+        allow write: if false;
+      }
       
       // Явно і повністю забороняємо будь-який доступ з клієнтської сторони.
       // Доступ до цих даних має тільки Admin SDK у Cloud Functions.
@@ -123,11 +128,18 @@ service cloud.firestore {
       }
       
       // --- 3. ПУБЛІЧНІ МЕТАДАНІ (напр. лічильники) ---
-      // Читання доступне тільки авторизованим користувачам
-       match /public/meta/{path=**} {
-          allow read: if isAuthed();
-          allow write: if isAdmin();
-       }
+      // Список адмінів читає лише адмін. Решта метаданих доступна увійшовшим.
+      match /public/meta/adminAllowlist/{email} {
+        allow read, write: if isAdmin();
+      }
+      match /public/meta/{collectionId}/{docId} {
+        allow read: if isAuthed() && collectionId != 'adminAllowlist';
+        allow write: if isAdmin();
+      }
+      match /public/meta/{collectionId}/{docId}/{rest=**} {
+        allow read: if isAuthed() && collectionId != 'adminAllowlist';
+        allow write: if isAdmin();
+      }
     }
 
     // Правило, що блокує доступ до будь-яких інших шляхів, не описаних вище.

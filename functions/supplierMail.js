@@ -13,12 +13,51 @@ const ExcelJS = require("exceljs");
 const Papa = require("papaparse");
 const { FieldValue } = require("firebase-admin/firestore");
 const { db, APP_ID, isAdminReq } = require("./shared");
-const { processAndSaveProducts } = require("./suppliers");
+const { processAndSaveProducts, recordPriceImport } = require("./suppliers");
 
 const REGION = process.env.FUNCTION_REGION || "europe-central2";
 const MAIL_LOGIN = defineSecret("MAIL_LOGIN");
 const MAIL_PASS = defineSecret("MAIL_PASS");
 const PREVIEW_ROWS = 40;
+const DEFAULT_MAIL_SCHEDULE = "0 8 * * 1-5";
+
+function kyivWallClock(date = new Date()) {
+  return new Date(date.toLocaleString("en-US", { timeZone: "Europe/Kyiv" }));
+}
+
+function mailScheduleDue(schedule, lastUpdateTime, now = new Date()) {
+  const nowKyiv = kyivWallClock(now);
+  if (lastUpdateTime) {
+    const lastUpdate = lastUpdateTime.toDate ? lastUpdateTime.toDate() : new Date(lastUpdateTime);
+    const lastKyiv = kyivWallClock(lastUpdate);
+    if (nowKyiv.toISOString().slice(0, 10) === lastKyiv.toISOString().slice(0, 10)) return false;
+  }
+
+  const parts = String(schedule || DEFAULT_MAIL_SCHEDULE).trim().split(/\s+/);
+  if (parts.length < 5) return false;
+  const minute = Number(parts[0]);
+  const hour = Number(parts[1]);
+  const days = parts[4];
+  if (!Number.isInteger(minute) || !Number.isInteger(hour)) return false;
+
+  const dayOfWeek = nowKyiv.getDay();
+  let dayMatch = false;
+  if (days === "*") dayMatch = true;
+  else if (days.includes("-")) {
+    const [start, end] = days.split("-").map(Number);
+    dayMatch = dayOfWeek >= start && dayOfWeek <= end;
+  } else if (days.includes(",")) {
+    dayMatch = days.split(",").map(Number).includes(dayOfWeek);
+  } else {
+    dayMatch = Number(days) === dayOfWeek;
+  }
+  if (!dayMatch) return false;
+
+  const scheduled = new Date(nowKyiv);
+  scheduled.setHours(hour, minute, 0, 0);
+  const windowEnd = new Date(scheduled.getTime() + 60 * 60 * 1000);
+  return nowKyiv >= scheduled && nowKyiv < windowEnd;
+}
 
 function seenRef(messageId) {
   const id = crypto.createHash("sha256").update(String(messageId)).digest("hex").slice(0, 40);
@@ -168,6 +207,17 @@ async function importMessage(supplier, message, config) {
   const { products, skipped } = productsFromSheet(allRows, config);
   if (!products.length) throw new Error("У файлі немає рядків із брендом, артикулом, ціною і залишком.");
   const saved = await processAndSaveProducts(products, { id: supplier.id, name: supplier.name });
+  await recordPriceImport({
+    supplierId: supplier.id,
+    supplierName: supplier.name,
+    source: "email",
+    status: "ok",
+    loaded: saved.ok,
+    unrecognized: skipped + (Number(saved.skipped) || 0),
+    filteredOut: saved.filteredOut,
+    removed: saved.removed,
+    total: products.length + skipped,
+  });
   await seenRef(message.messageId).set({
     messageId: message.messageId,
     supplierId: supplier.id,
@@ -250,6 +300,12 @@ exports.importSupplierFromMail = onCall({
       onlyNew: false,
     });
   } catch (error) {
+    await recordPriceImport({
+      supplierId,
+      source: "email",
+      status: "failed",
+      error: error.message,
+    });
     logger.error("importSupplierFromMail failed", { supplierId, message: error.message });
     throw new HttpsError("internal", error.message || "Не вдалося забрати прайс із пошти.");
   }
@@ -269,11 +325,24 @@ exports.supplierMailScheduler = onSchedule({
     const data = docSnap.data() || {};
     if (data.updateMethod !== "email") continue;
     if (!data.mailFrom || !validConfig(data.importConfig)) continue;
+    // Старі картки пошти збережені без розкладу і з autoUpdate=false. Для них діє типовий будній ранок.
+    if (data.schedule && data.autoUpdate === false) continue;
+    if (!mailScheduleDue(data.schedule, data.lastUpdateTime)) continue;
     try {
       const result = await runSupplierMail(docSnap.id, { onlyNew: true });
       logger.info("supplier mail", { supplier: data.name, result: result.imported ? "imported" : result.reason || "preview" });
     } catch (error) {
-      logger.error("supplier mail failed", { supplier: data.name, message: error.message });
+      const message = error.message || String(error);
+      if (!message.includes("не знайдено")) {
+        await recordPriceImport({
+          supplierId: docSnap.id,
+          supplierName: data.name,
+          source: "email",
+          status: "failed",
+          error: message,
+        });
+      }
+      logger.error("supplier mail failed", { supplier: data.name, message });
     }
   }
 });
