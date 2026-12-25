@@ -435,7 +435,7 @@ export default function PortalNextApp() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1760px] px-4 py-4 lg:px-6">
+      <main className="mx-auto max-w-[1760px] px-4 py-4 max-md:pl-12 lg:px-6">
         {notice ? (
           <div className={`mb-4 flex items-start justify-between gap-3 rounded-2xl px-4 py-3 text-sm ${notice.tone === 'ok' ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-800'}`}>
             <span>{notice.text}</span>
