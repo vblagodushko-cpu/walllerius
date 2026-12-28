@@ -53,52 +53,43 @@ async function recomputeClientBalance(clientId, currency) {
   return { balance, count: snap.size };
 }
 
-async function writeOwner(copy) {
-  await ownerRef(copy.currency, copy.key).set(
-    {
-      clientId: copy.clientId,
-      currency: copy.currency,
-      key: copy.key,
-      delta: Number(copy.delta || 0),
-      updatedAt: FieldValue.serverTimestamp(),
-    },
-    { merge: true }
-  );
-}
-
 async function reconcileSettlementOwners() {
-  const clientRefs = await db.collection(`/artifacts/${APP_ID}/public/data/settlements`).listDocuments();
   const groups = new Map();
+  const clients = new Set();
   let scanned = 0;
 
-  for (const clientRef of clientRefs) {
-    for (const currency of CURRENCIES) {
-      const snap = await clientRef.collection(`ledger-${currency}`).select("delta", "updatedAt").get();
-      snap.forEach((docSnap) => {
-        scanned += 1;
-        const groupKey = `${currency}_${docSnap.id}`;
-        const list = groups.get(groupKey) || [];
-        const data = docSnap.data() || {};
-        list.push({
-          clientId: clientRef.id,
-          currency,
-          key: docSnap.id,
-          delta: Number(data.delta || 0),
-          updatedAt: data.updatedAt || null,
-        });
-        groups.set(groupKey, list);
+  for (const currency of CURRENCIES) {
+    const snap = await db.collectionGroup(`ledger-${currency}`).select("delta", "updatedAt").get();
+    snap.forEach((docSnap) => {
+      const parts = docSnap.ref.path.split("/");
+      const settlementsAt = parts.lastIndexOf("settlements");
+      const clientId = settlementsAt >= 0 ? parts[settlementsAt + 1] : "";
+      if (!clientId) return;
+      scanned += 1;
+      clients.add(clientId);
+      const groupKey = `${currency}_${docSnap.id}`;
+      const list = groups.get(groupKey) || [];
+      const data = docSnap.data() || {};
+      list.push({
+        clientId,
+        currency,
+        key: docSnap.id,
+        delta: Number(data.delta || 0),
+        updatedAt: data.updatedAt || null,
       });
-    }
+      groups.set(groupKey, list);
+    });
   }
 
   let owners = 0;
   let duplicates = 0;
   let removed = 0;
   const touched = new Set();
+  const winners = [];
 
   for (const copies of groups.values()) {
     const winner = pickCurrentOwner(copies);
-    await writeOwner(winner);
+    winners.push(winner);
     owners += 1;
     if (copies.length < 2) continue;
     duplicates += 1;
@@ -118,12 +109,30 @@ async function reconcileSettlementOwners() {
     }
   }
 
+  for (let i = 0; i < winners.length; i += 400) {
+    const batch = db.batch();
+    for (const copy of winners.slice(i, i + 400)) {
+      batch.set(
+        ownerRef(copy.currency, copy.key),
+        {
+          clientId: copy.clientId,
+          currency: copy.currency,
+          key: copy.key,
+          delta: Number(copy.delta || 0),
+          updatedAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      );
+    }
+    await batch.commit();
+  }
+
   for (const item of touched) {
     const splitAt = item.indexOf("|");
     await recomputeClientBalance(item.slice(0, splitAt), item.slice(splitAt + 1));
   }
 
-  const result = { clients: clientRefs.length, scanned, owners, duplicates, removed, recomputed: touched.size };
+  const result = { clients: clients.size, scanned, owners, duplicates, removed, recomputed: touched.size };
   await db.doc(`/artifacts/${APP_ID}/private/data/settlementTransferCheck/last`).set(
     { ...result, finishedAt: FieldValue.serverTimestamp() },
     { merge: true }
@@ -139,6 +148,7 @@ exports.settlementsTransferCheck = onSchedule(
     region: REGION,
     timeoutSeconds: 540,
     memory: "1GiB",
+    retryCount: 0,
   },
   async () => {
     await reconcileSettlementOwners();
