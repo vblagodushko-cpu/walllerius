@@ -413,7 +413,7 @@ const ProductCatalog = ({
                                     {row.supplier === 'Мій склад' ? 'Склад' : 'Партнер'}
                                   </div>
                                   <div className="text-xs text-gray-500">
-                                    Наявність: <b className={stock > 0 ? 'text-gray-800' : 'text-orange-500'}>{stock > 0 ? stockText : 'немає'}</b>
+                                    {stock > 0 ? <>Наявність: <b className="text-gray-800">{stockText}</b></> : <b className="font-medium text-red-600">немає</b>}
                                   </div>
                                 </div>
                                 <div className="flex flex-shrink-0 items-center gap-2">
@@ -461,8 +461,9 @@ const ProductCatalog = ({
             const price = calculatePrice(productForPrice, offerForPrice);
             const currencySymbol = selectedCurrency === 'EUR' ? '€' : '₴';
             const priceText = price > 0 ? `${price.toFixed(2)} ${currencySymbol}` : "—";
-            const stock = row.stock || 0;
-            const stockText = stock > 20 ? '20+' : stock;
+            const stock = Number(row.stock) || 0;
+            const stockMissing = stock <= 0;
+            const stockText = stockMissing ? 'немає' : stock > 20 ? '20+' : String(stock);
             const availabilityText = row.supplier === 'Мій склад' ? 'Склад' : 'Партнер';
             const availabilityClass = row.supplier === 'Мій склад'
               ? 'text-green-600'
@@ -471,70 +472,63 @@ const ProductCatalog = ({
             return (
               <div
                 key={`${row.docId}-${row.supplier}-${idx}`}
-                className="flex items-stretch gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-sm"
+                className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm"
               >
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <div className="flex items-start gap-1">
-                    <span className="flex-1 text-base font-semibold text-gray-900 leading-snug break-words">
-                      {row.name || 'Без назви'}
-                    </span>
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openGoogleSearch(row.name, row.id);
-                      }}
-                      className="flex-shrink-0 p-1 text-gray-400 hover:text-indigo-600 transition-colors"
-                      title="Пошук в Google"
-                    >
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openProductDetail(row);
-                      }}
-                      className={infoButtonClass}
-                      title="Детальний опис"
-                    >
-                      <InfoIcon />
-                    </button>
-                  </div>
-                  <div className="text-xs text-gray-500/80 leading-snug truncate">
-                    {row.id || ''}
-                  </div>
+                <div className="text-base font-semibold leading-snug break-words text-gray-900">
+                  {row.name || 'Без назви'}
                 </div>
-
-                <div className="flex w-[6.75rem] shrink-0 flex-col items-end justify-center text-right">
+                <div className="mt-1 flex items-baseline justify-between gap-3">
                   <div className="whitespace-nowrap text-base font-semibold text-gray-900">{priceText}</div>
-                  <div className="whitespace-nowrap text-xs text-gray-500/80">{`Наявність: ${stockText}`}</div>
-                  <div className={`text-[11px] font-medium ${availabilityClass} flex items-center gap-1`}>
-                    {availabilityText}
+                  <div className="flex min-w-0 items-center justify-end gap-1 text-xs">
+                    <span className={stockMissing ? 'font-medium text-red-600' : 'text-gray-500'}>
+                      {stockMissing ? 'немає' : `Наявність: ${stockText}`}
+                    </span>
+                    <span className={`font-medium ${availabilityClass}`}>{availabilityText}</span>
                     {row.supplier !== 'Мій склад' && (
                       <div className="relative group">
-                        <svg 
-                          xmlns="http://www.w3.org/2000/svg" 
-                          className="h-3.5 w-3.5 text-amber-500 cursor-help" 
-                          fill="none" 
-                          viewBox="0 0 24 24" 
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          className="h-3.5 w-3.5 text-amber-500"
+                          fill="none"
+                          viewBox="0 0 24 24"
                           stroke="currentColor"
                         >
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                         </svg>
-                        {/* Tooltip */}
-                        <div className="absolute right-0 bottom-full mb-2 w-64 p-3 bg-gray-900 text-white text-xs rounded-lg shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 pointer-events-none">
+                        <div className="absolute right-0 bottom-full z-50 mb-2 hidden w-64 rounded-lg bg-gray-900 p-3 text-xs text-white shadow-lg group-hover:block">
                           <div className="whitespace-pre-wrap">{getSupplierComment(row.supplier)}</div>
-                          {/* Стрілка */}
-                          <div className="absolute top-full right-4 border-4 border-transparent border-t-gray-900"></div>
                         </div>
                       </div>
                     )}
                   </div>
                 </div>
-
-                <div className="flex w-11 shrink-0 items-center justify-center">
+                <div className="mt-2 flex items-center gap-1">
+                  <div className="min-w-0 flex-1 truncate text-xs leading-snug text-gray-500">
+                    {row.id || ''}
+                  </div>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openGoogleSearch(row.name, row.id);
+                    }}
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-gray-400 hover:bg-indigo-50 hover:text-indigo-600"
+                    title="Пошук в Google"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openProductDetail(row);
+                    }}
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-gray-500 hover:bg-indigo-50 hover:text-indigo-600"
+                    title="Детальний опис"
+                  >
+                    <InfoIcon />
+                  </button>
                   <button
                     onClick={() => setSelectedProduct({
                       docId: row.docId,
@@ -548,7 +542,7 @@ const ProductCatalog = ({
                       },
                       selectedSupplier: row.supplier
                     })}
-                    className="w-full h-full min-h-[42px] rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 flex items-center justify-center transition-colors"
+                    className="grid h-10 w-11 shrink-0 place-items-center rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100"
                     title="Додати в кошик"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -665,7 +659,7 @@ const ProductCatalog = ({
                         const stock = Number(row.stock) || 0;
                         if (stock <= 0) {
                           return (
-                            <span className="text-[11px] font-medium text-orange-500">немає</span>
+                            <span className="text-[11px] font-medium text-red-600">немає</span>
                           );
                         }
                         return (
