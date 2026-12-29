@@ -9,7 +9,6 @@ const { FieldValue } = require("firebase-admin/firestore");
 const { db, APP_ID } = require("./shared");
 const { modules } = require("./ukrModules");
 const currencyRates = require("./ukrModules/currencyRates");
-const { markWarehousePriceListDirty } = require("./warehousePriceList");
 
 const MODULE_ALIASES = {
   currency: "currencyRates",
@@ -95,15 +94,6 @@ exports.ukrIngest = onRequest(
         { merge: true }
       );
       logger.info("ukrIngest ok", { module: mod.name, size: items.length, result });
-      const warehouseChanged = mod.name === "productsMain"
-        && ((result?.upserted || 0) + (result?.deleted || 0) > 0);
-      if (warehouseChanged) {
-        try {
-          await markWarehousePriceListDirty();
-        } catch (e) {
-          logger.warn("warehouse price list dirty mark failed", { message: e.message });
-        }
-      }
       res.json({ ok: true, result });
     } catch (e) {
       logger.error("ukrIngest apply failed", { module: mod.name, error: e.message });
