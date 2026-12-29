@@ -46,6 +46,15 @@ function noonUtc(isoDate) {
   return new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
 }
 
+function ownerRef(currency, key) {
+  return db.doc(`/artifacts/${APP_ID}/private/data/settlementOwners/${currency}_${key}`);
+}
+
+/** Після переносу оплати на іншого клієнта прибираємо її внесок зі старого сальдо. */
+function balanceAfterRemovingPayment(balance, delta) {
+  return Math.round((Number(balance || 0) - Number(delta || 0)) * 100) / 100;
+}
+
 async function commitOps(ops) {
   for (let i = 0; i < ops.length; i += BATCH) {
     const batch = db.batch();
@@ -195,7 +204,70 @@ async function apply(items) {
   }
   if (failed > 0) throw new Error(`settlements: ${failed} ledger(s) failed`);
   await dropMovedCopies(items, totals);
+  await dropMovedClientCopies(items, totals);
   return totals;
 }
 
-module.exports = { name: "settlements", payloadSchema, apply };
+async function dropMovedClientCopies(items, totals) {
+  const balanceSent = new Set();
+  const incoming = [];
+  const deleted = [];
+  for (const it of items) {
+    if (it.balance !== undefined) balanceSent.add(`${it.clientId}|${it.currency}`);
+    for (const op of it.upserts || []) {
+      incoming.push({ clientId: it.clientId, currency: it.currency, key: op.key, delta: op.delta });
+    }
+    for (const key of it.deletes || []) {
+      deleted.push({ clientId: it.clientId, currency: it.currency, key });
+    }
+  }
+
+  for (const row of deleted) {
+    const ref = ownerRef(row.currency, row.key);
+    const snap = await ref.get();
+    if (snap.exists && String(snap.data()?.clientId || "") === row.clientId) {
+      await ref.delete();
+    }
+  }
+
+  for (const row of incoming) {
+    const ref = ownerRef(row.currency, row.key);
+    const snap = await ref.get();
+    const previous = snap.exists ? String(snap.data()?.clientId || "") : "";
+    if (previous && previous !== row.clientId) {
+      const oldBase = db.collection(`/artifacts/${APP_ID}/public/data/settlements`).doc(previous);
+      const oldRef = oldBase.collection(`ledger-${row.currency}`).doc(row.key);
+      const oldSnap = await oldRef.get();
+      if (oldSnap.exists) {
+        const delta = Number(oldSnap.data()?.delta || 0);
+        await oldRef.delete();
+        totals.moved += 1;
+        const balKey = `${previous}|${row.currency}`;
+        if (!balanceSent.has(balKey)) {
+          const balRef = oldBase.collection("balances").doc(row.currency);
+          const balSnap = await balRef.get();
+          if (balSnap.exists) {
+            const nextBalance = balanceAfterRemovingPayment(balSnap.data()?.balance, delta);
+            const nextCount = Math.max(0, Number(balSnap.data()?.count || 0) - 1);
+            await balRef.set(
+              { balance: nextBalance, count: nextCount, lastImportedAt: FieldValue.serverTimestamp() },
+              { merge: true }
+            );
+          }
+        }
+        logger.info("settlements moved payment", {
+          key: row.key,
+          currency: row.currency,
+          from: previous,
+          to: row.clientId,
+        });
+      }
+    }
+    await ref.set(
+      { clientId: row.clientId, currency: row.currency, key: row.key, delta: row.delta },
+      { merge: true }
+    );
+  }
+}
+
+module.exports = { name: "settlements", payloadSchema, apply, balanceAfterRemovingPayment };
