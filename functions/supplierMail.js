@@ -14,6 +14,11 @@ const Papa = require("papaparse");
 const { FieldValue } = require("firebase-admin/firestore");
 const { db, APP_ID, isAdminReq } = require("./shared");
 const { processAndSaveProducts, recordPriceImport } = require("./suppliers");
+const {
+  buildBrandIndex,
+  normalizeArticleId,
+  resolveImportBrand,
+} = require("./supplierPriceParse");
 
 const REGION = process.env.FUNCTION_REGION || "europe-central2";
 const MAIL_LOGIN = defineSecret("MAIL_LOGIN");
@@ -124,19 +129,20 @@ function toInt(value) {
   return match ? parseInt(match[0], 10) : 0;
 }
 
-function normId(value) {
-  return String(value ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-}
-
-function productsFromSheet(allRows, config) {
+function productsFromSheet(allRows, config, brandIndex) {
   const start = Math.max(0, Number(config.startRow) || 0);
   const body = allRows.slice(start + 1);
   const products = [];
   let skipped = 0;
   for (const row of body) {
-    const brand = String(row[config.brandIdx] ?? "").trim();
-    const id = normId(row[config.idIdx]);
     const name = String(row[config.nameIdx] ?? "").trim();
+    const brand = resolveImportBrand({
+      brandFromName: config.brandFromName === true,
+      brandCell: row[config.brandIdx],
+      name,
+      brandIndex,
+    });
+    const id = normalizeArticleId(row[config.idIdx], config.ignoreArticleParens === true);
     const stock = toInt(row[config.stockIdx]);
     const price = toNumber(row[config.priceIdx]);
     if (!brand || !id || price <= 0 || stock <= 0) {
@@ -150,7 +156,54 @@ function productsFromSheet(allRows, config) {
 
 function validConfig(config) {
   if (!config) return false;
-  return ["brandIdx", "idIdx", "nameIdx", "stockIdx", "priceIdx"].every((key) => Number.isInteger(Number(config[key])));
+  const columnsOk = ["idIdx", "nameIdx", "stockIdx", "priceIdx"].every((key) => Number.isInteger(Number(config[key])));
+  if (!columnsOk) return false;
+  if (config.brandFromName === true) return true;
+  return Number.isInteger(Number(config.brandIdx));
+}
+
+function readImportConfig(config) {
+  return {
+    startRow: Number(config.startRow) || 0,
+    brandIdx: Number.isInteger(Number(config.brandIdx)) ? Number(config.brandIdx) : -1,
+    idIdx: Number(config.idIdx),
+    nameIdx: Number(config.nameIdx),
+    stockIdx: Number(config.stockIdx),
+    priceIdx: Number(config.priceIdx),
+    brandFromName: config.brandFromName === true,
+    ignoreArticleParens: config.ignoreArticleParens === true,
+  };
+}
+
+async function loadBrandIndex() {
+  const base = `/artifacts/${APP_ID}/public`;
+  const [brandsSnap, synonymsSnap, masterSnap] = await Promise.all([
+    db.collection(`${base}/meta/brands`).get(),
+    db.collection(`${base}/data/brandSynonyms`).get(),
+    db.collection(`${base}/data/productMasterData`).get(),
+  ]);
+  const entries = [];
+  brandsSnap.forEach((docSnap) => {
+    const name = String(docSnap.data()?.name || docSnap.id || "").trim();
+    if (name) entries.push({ alias: name, canonical: name });
+  });
+  synonymsSnap.forEach((docSnap) => {
+    const data = docSnap.data() || {};
+    const canonical = String(data.canonical || "").trim();
+    const old = String(data.old || "").trim();
+    if (canonical) entries.push({ alias: canonical, canonical });
+    if (old && canonical) entries.push({ alias: old, canonical });
+  });
+  masterSnap.forEach((docSnap) => {
+    const brand = String(docSnap.data()?.brand || "").trim();
+    if (brand) entries.push({ alias: brand, canonical: brand });
+  });
+  logger.info("supplier brand index", {
+    brands: brandsSnap.size,
+    synonyms: synonymsSnap.size,
+    master: masterSnap.size,
+  });
+  return buildBrandIndex(entries);
 }
 
 async function withInbox(fn) {
@@ -204,7 +257,8 @@ async function loadLatest(supplier) {
 async function importMessage(supplier, message, config) {
   const allRows = await rowsFromAttachment(message.file);
   if (!allRows) throw new Error("У листі немає файлу Excel (.xlsx) або CSV.");
-  const { products, skipped } = productsFromSheet(allRows, config);
+  const brandIndex = config.brandFromName ? await loadBrandIndex() : [];
+  const { products, skipped } = productsFromSheet(allRows, config, brandIndex);
   if (!products.length) throw new Error("У файлі немає рядків із брендом, артикулом, ціною і залишком.");
   const saved = await processAndSaveProducts(products, { id: supplier.id, name: supplier.name });
   await recordPriceImport({
@@ -259,26 +313,10 @@ async function runSupplierMail(supplierId, { mapping, messageId, onlyNew }) {
   }
 
   if (mapping) {
-    await ref.set({
-      importConfig: {
-        startRow: Number(mapping.startRow) || 0,
-        brandIdx: Number(mapping.brandIdx),
-        idIdx: Number(mapping.idIdx),
-        nameIdx: Number(mapping.nameIdx),
-        stockIdx: Number(mapping.stockIdx),
-        priceIdx: Number(mapping.priceIdx),
-      },
-    }, { merge: true });
+    await ref.set({ importConfig: readImportConfig(mapping) }, { merge: true });
   }
 
-  const result = await importMessage(supplier, message, {
-    startRow: Number(config.startRow) || 0,
-    brandIdx: Number(config.brandIdx),
-    idIdx: Number(config.idIdx),
-    nameIdx: Number(config.nameIdx),
-    stockIdx: Number(config.stockIdx),
-    priceIdx: Number(config.priceIdx),
-  });
+  const result = await importMessage(supplier, message, readImportConfig(config));
   await ref.set({ lastUpdateTime: FieldValue.serverTimestamp() }, { merge: true });
   return { imported: true, ...result };
 }

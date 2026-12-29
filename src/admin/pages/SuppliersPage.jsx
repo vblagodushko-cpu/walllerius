@@ -5,6 +5,11 @@ import {
 } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../firebase-config";
+import {
+  buildBrandIndex,
+  normalizeArticleId,
+  resolveImportBrand,
+} from "../../utils/supplierPriceParse.js";
 
 const appId = import.meta.env.VITE_PROJECT_ID;
 if (!appId) {
@@ -84,7 +89,45 @@ function ColumnMapModal({ headers, rows, supplier, onCancel, onConfirm }) {
     const idx = initHeaders.findIndex((h) => ["ціна","price","прайс","retail"].some((a) => String(h || "").toLowerCase().includes(a)));
     return idx >= 0 ? idx : "";
   });
+  const [brandFromName, setBrandFromName] = useState(savedConfig?.brandFromName === true);
+  const [ignoreArticleParens, setIgnoreArticleParens] = useState(savedConfig?.ignoreArticleParens === true);
+  const [brandIndex, setBrandIndex] = useState([]);
   const [saveConfig, setSaveConfig] = useState(true); // Чекбокс "Зберегти конфігурацію"
+
+  useEffect(() => {
+    if (!brandFromName) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        const [brandsSnap, synonymsSnap, masterSnap] = await Promise.all([
+          getDocs(collection(db, `/artifacts/${appId}/public/meta/brands`)),
+          getDocs(collection(db, `/artifacts/${appId}/public/data/brandSynonyms`)),
+          getDocs(collection(db, `/artifacts/${appId}/public/data/productMasterData`)),
+        ]);
+        if (cancelled) return;
+        const entries = [];
+        brandsSnap.forEach((docSnap) => {
+          const name = String(docSnap.data()?.name || docSnap.id || "").trim();
+          if (name) entries.push({ alias: name, canonical: name });
+        });
+        synonymsSnap.forEach((docSnap) => {
+          const data = docSnap.data() || {};
+          const canonical = String(data.canonical || "").trim();
+          const old = String(data.old || "").trim();
+          if (canonical) entries.push({ alias: canonical, canonical });
+          if (old && canonical) entries.push({ alias: old, canonical });
+        });
+        masterSnap.forEach((docSnap) => {
+          const brand = String(docSnap.data()?.brand || "").trim();
+          if (brand) entries.push({ alias: brand, canonical: brand });
+        });
+        setBrandIndex(buildBrandIndex(entries));
+      } catch (error) {
+        console.error("Не вдалося завантажити бренди для розбору назви", error);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [brandFromName]);
 
   // Оновлюємо індекси коли startRow змінюється (якщо вони не валідні)
   useEffect(() => {
@@ -99,7 +142,7 @@ function ColumnMapModal({ headers, rows, supplier, onCancel, onConfirm }) {
 
   const firstRows = rows.slice(Math.max(0, startRow), Math.max(0, startRow) + 5);
 
-  const valid = brandIdx !== "" && idIdx !== "" && nameIdx !== "" && stockIdx !== "" && priceIdx !== "";
+  const valid = (brandFromName || brandIdx !== "") && idIdx !== "" && nameIdx !== "" && stockIdx !== "" && priceIdx !== "";
 
   const select = (label, value, setValue) => (
     <label className="block">
@@ -119,6 +162,22 @@ function ColumnMapModal({ headers, rows, supplier, onCancel, onConfirm }) {
     return <span>{String(v ?? "")}</span>;
   };
 
+  const previewBrand = (row) => {
+    const name = nameIdx === "" ? "" : String(row[Number(nameIdx)] ?? "").trim();
+    const brand = resolveImportBrand({
+      brandFromName,
+      brandCell: brandIdx === "" ? "" : row[Number(brandIdx)],
+      name,
+      brandIndex,
+    });
+    return brand || "—";
+  };
+
+  const previewArticle = (row) => {
+    if (idIdx === "") return "—";
+    return normalizeArticleId(row[Number(idIdx)], ignoreArticleParens) || "—";
+  };
+
   const handleImport = async () => {
     if (!valid || isImporting) return;
     
@@ -128,11 +187,14 @@ function ColumnMapModal({ headers, rows, supplier, onCancel, onConfirm }) {
     try {
       const result = await onConfirm({
         startRow: Number(startRow),
-        brandIdx: Number(brandIdx),
+        brandIdx: brandFromName ? -1 : Number(brandIdx),
         idIdx: Number(idIdx),
         nameIdx: Number(nameIdx),
         stockIdx: Number(stockIdx),
         priceIdx: Number(priceIdx),
+        brandFromName,
+        ignoreArticleParens,
+        brandIndex,
         saveConfig: saveConfig
       });
       
@@ -179,6 +241,8 @@ function ColumnMapModal({ headers, rows, supplier, onCancel, onConfirm }) {
                 setNameIdx(savedConfig.nameIdx ?? "");
                 setStockIdx(savedConfig.stockIdx ?? "");
                 setPriceIdx(savedConfig.priceIdx ?? "");
+                setBrandFromName(savedConfig.brandFromName === true);
+                setIgnoreArticleParens(savedConfig.ignoreArticleParens === true);
               }}
               className="px-3 py-1 text-sm bg-green-600 hover:bg-green-700 text-white rounded"
             >
@@ -230,11 +294,41 @@ function ColumnMapModal({ headers, rows, supplier, onCancel, onConfirm }) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-        {select("Бренд", brandIdx, setBrandIdx)}
+        {brandFromName ? (
+          <label className="block">
+            <span className="text-sm text-slate-600">Бренд</span>
+            <div className="mt-1 p-2 border rounded w-full bg-slate-50 text-sm text-slate-600">З назви товару</div>
+          </label>
+        ) : select("Бренд", brandIdx, setBrandIdx)}
         {select("Артикул / Код", idIdx, setIdIdx)}
         {select("Назва", nameIdx, setNameIdx)}
         {select("Наявність", stockIdx, setStockIdx)}
         {select("Ціна", priceIdx, setPriceIdx)}
+      </div>
+
+      <div className="mt-3 space-y-2">
+        <label className="flex items-start gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={brandFromName}
+            onChange={(e) => setBrandFromName(e.target.checked)}
+          />
+          <span className="text-sm text-slate-700">
+            Бренд з назви товару. Спочатку шукається відомий бренд на початку назви, інакше береться перше слово.
+          </span>
+        </label>
+        <label className="flex items-start gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={ignoreArticleParens}
+            onChange={(e) => setIgnoreArticleParens(e.target.checked)}
+          />
+          <span className="text-sm text-slate-700">
+            Ігнорувати артикул у дужках. З «213935 (216689)» лишається «213935».
+          </span>
+        </label>
       </div>
 
       <div className="mt-4 border rounded overflow-x-auto">
@@ -251,8 +345,8 @@ function ColumnMapModal({ headers, rows, supplier, onCancel, onConfirm }) {
           <tbody>
             {firstRows.map((r, idx) => (
               <tr key={idx} className="border-t">
-                <td className="px-3 py-2">{previewCell(r, brandIdx)}</td>
-                <td className="px-3 py-2">{previewCell(r, idIdx)}</td>
+                <td className="px-3 py-2">{previewBrand(r)}</td>
+                <td className="px-3 py-2">{previewArticle(r)}</td>
                 <td className="px-3 py-2">{previewCell(r, nameIdx)}</td>
                 <td className="px-3 py-2">{previewCell(r, stockIdx)}</td>
                 <td className="px-3 py-2">{previewCell(r, priceIdx)}</td>
@@ -768,11 +862,12 @@ function SupplierModal({ initial, onClose, onSaved, setStatus, onUploadFile, onF
             <div className="text-xs text-gray-600 bg-gray-50 p-2 rounded">
               <p>Початок таблиці: рядок {initial.importConfig.startRow + 1}</p>
               <p className="mt-1">
-                Колонки: Бренд={initial.importConfig.brandIdx + 1}, 
+                Колонки: Бренд={initial.importConfig.brandFromName ? "з назви" : initial.importConfig.brandIdx + 1}, 
                 Артикул={initial.importConfig.idIdx + 1}, 
                 Назва={initial.importConfig.nameIdx + 1}, 
                 Наявність={initial.importConfig.stockIdx + 1}, 
                 Ціна={initial.importConfig.priceIdx + 1}
+                {initial.importConfig.ignoreArticleParens ? ", дужки в артикулі ігноруються" : ""}
               </p>
             </div>
           </div>
@@ -1072,6 +1167,8 @@ export default function SuppliersPage({ setStatus }) {
           nameIdx: map.nameIdx,
           stockIdx: map.stockIdx,
           priceIdx: map.priceIdx,
+          brandFromName: map.brandFromName === true,
+          ignoreArticleParens: map.ignoreArticleParens === true,
         },
       });
       const result = data || {};
@@ -1102,15 +1199,20 @@ export default function SuppliersPage({ setStatus }) {
       return m ? parseInt(m[0], 10) : 0;
     };
 
-    const normId = (v) => String(v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const normId = (v) => normalizeArticleId(v, map.ignoreArticleParens === true);
 
     // Збір помилок валідації для попереднього перегляду
     const validationErrors = [];
     
     const data = body.map((r, idx) => {
-      const brand = String(r[map.brandIdx] ?? "").trim();
-      const id = normId(r[map.idIdx]);
       const name = String(r[map.nameIdx] ?? "").trim();
+      const brand = resolveImportBrand({
+        brandFromName: map.brandFromName === true,
+        brandCell: r[map.brandIdx],
+        name,
+        brandIndex: map.brandIndex || [],
+      });
+      const id = normId(r[map.idIdx]);
       const stock = toInt(r[map.stockIdx]);
       const price = toNumber(r[map.priceIdx]);
       
@@ -1201,7 +1303,9 @@ export default function SuppliersPage({ setStatus }) {
             idIdx: map.idIdx,
             nameIdx: map.nameIdx,
             stockIdx: map.stockIdx,
-            priceIdx: map.priceIdx
+            priceIdx: map.priceIdx,
+            brandFromName: map.brandFromName === true,
+            ignoreArticleParens: map.ignoreArticleParens === true,
           };
           
           await updateDoc(
