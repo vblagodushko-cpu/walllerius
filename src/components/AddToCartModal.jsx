@@ -6,9 +6,11 @@ import {
   buildStockWarningLines,
   confirmStockOverOrder,
 } from '../utils/cartStockWarning.js';
+import useOverlayBack from '../hooks/useOverlayBack.js';
 
 export default function AddToCartModal({ product, onAddToCart, onClose }) {
   const [quantity, setQuantity] = useState(1);
+  useOverlayBack(Boolean(product), onClose);
   const supplier = product.selectedSupplier || product.supplier || WAREHOUSE_SUPPLIER;
   const warehouseLine = isWarehouseLine({ supplier });
   const availableStock = warehouseLine ? getCartLineStock(product) : null;

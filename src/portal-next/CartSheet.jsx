@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { getCartLineStock, isWarehouseLine } from '../utils/cartStockWarning.js';
+import useOverlayBack from '../hooks/useOverlayBack.js';
 
 function displayPrice(basePriceEUR, currency, uahRate) {
   const price = Number(basePriceEUR || 0);
@@ -20,6 +21,7 @@ export default function CartSheet({
 }) {
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
+  useOverlayBack(open, onClose);
   const symbol = currency === 'EUR' ? '€' : '₴';
   const total = useMemo(
     () => items.reduce((sum, item) => sum + displayPrice(item.price, currency, uahRate) * Number(item.quantity || 0), 0),
