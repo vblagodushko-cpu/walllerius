@@ -78,7 +78,6 @@ export default function ProfilePanel({ client, user, onChangePassword, changing,
           <div className="mt-3 flex flex-wrap gap-2">
             <a href="https://olimp-auto.biz/" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-700">Сайт запчастин</a>
             <a href="https://www.fuchs.com/ua/uk/pidbir-olivi/" target="_blank" rel="noopener noreferrer" className="rounded-xl border border-indigo-200 px-3 py-2 text-sm font-medium text-indigo-700">Сайт підбору оливи</a>
-            <a href="/portal.html?classic=1" className="rounded-xl border border-stone-200 px-3 py-2 text-sm text-stone-700">Класичний портал</a>
           </div>
         </section>
 
