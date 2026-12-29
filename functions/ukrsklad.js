@@ -5,6 +5,7 @@ const logger = require("firebase-functions/logger");
 const iconv = require("iconv-lite");
 const Papa = require("papaparse");
 const { normalizeBrand, normalizeBrandKey, normalizeArticle, getProductMasterData, upsertProduct, removeProduct, db, FieldValue } = require("./shared");
+const { markWarehousePriceListDirty } = require("./warehousePriceList");
 
 const APP_ID = process.env.APP_ID || "embryo-project";
 const REGION = process.env.FUNCTION_REGION || "europe-central2";
@@ -403,6 +404,11 @@ async function performUkrSkladSync(forceSync = false) {
       );
 
       logger.info("SMART UkrSklad sync finished successfully (with private costs).");
+      try {
+        await markWarehousePriceListDirty();
+      } catch (e) {
+        logger.warn("warehouse price list dirty mark failed", { message: e.message });
+      }
       return { success: true, message: "Синхронізація завершена успішно" };
     } catch (e) {
       logger.error("SMART UkrSklad sync error:", e);
