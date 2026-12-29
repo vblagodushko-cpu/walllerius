@@ -311,7 +311,7 @@ const ProductCatalog = ({
           onClose={closeProductDetail}
         />
       )}
-      <div className="bg-white p-6 rounded-lg shadow-md">
+      <div className="rounded-lg bg-white p-3 shadow-md sm:p-6">
         <div className="mb-3 flex justify-end">
           <div className="relative inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5">
             {showTilesNew ? (
@@ -471,10 +471,9 @@ const ProductCatalog = ({
             return (
               <div
                 key={`${row.docId}-${row.supplier}-${idx}`}
-                className="flex items-stretch gap-3 p-3 bg-white border border-gray-200 rounded-xl shadow-sm"
+                className="flex items-stretch gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-sm"
               >
-                {/* Колонка A ~75% */}
-                <div className="basis-[75%] flex flex-col gap-1 min-w-0">
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <div className="flex items-start gap-1">
                     <span className="flex-1 text-base font-semibold text-gray-900 leading-snug break-words">
                       {row.name || 'Без назви'}
@@ -508,10 +507,9 @@ const ProductCatalog = ({
                   </div>
                 </div>
 
-                {/* Колонка B ~13% */}
-                <div className="basis-[13%] min-w-[68px] flex flex-col justify-center items-end text-right">
-                  <div className="text-base font-semibold text-gray-900">{priceText}</div>
-                  <div className="text-xs text-gray-500/80">{`Наявність: ${stockText}`}</div>
+                <div className="flex w-[6.75rem] shrink-0 flex-col items-end justify-center text-right">
+                  <div className="whitespace-nowrap text-base font-semibold text-gray-900">{priceText}</div>
+                  <div className="whitespace-nowrap text-xs text-gray-500/80">{`Наявність: ${stockText}`}</div>
                   <div className={`text-[11px] font-medium ${availabilityClass} flex items-center gap-1`}>
                     {availabilityText}
                     {row.supplier !== 'Мій склад' && (
@@ -536,8 +534,7 @@ const ProductCatalog = ({
                   </div>
                 </div>
 
-                {/* Колонка C ~12% */}
-                <div className="basis-[12%] min-w-[52px] flex items-center justify-center">
+                <div className="flex w-11 shrink-0 items-center justify-center">
                   <button
                     onClick={() => setSelectedProduct({
                       docId: row.docId,
