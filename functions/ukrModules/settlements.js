@@ -8,6 +8,7 @@ const Joi = require("joi");
 const logger = require("firebase-functions/logger");
 const { FieldValue } = require("firebase-admin/firestore");
 const { db, APP_ID } = require("../shared");
+const { recomputeClientBalance } = require("../settlementTransfer");
 
 const KEY = Joi.string().pattern(/^\d{8}-[A-Z]{1,12}-\d{1,20}$/);
 const money = Joi.number().min(-1e12).max(1e12).required();
@@ -239,21 +240,11 @@ async function dropMovedClientCopies(items, totals) {
       const oldRef = oldBase.collection(`ledger-${row.currency}`).doc(row.key);
       const oldSnap = await oldRef.get();
       if (oldSnap.exists) {
-        const delta = Number(oldSnap.data()?.delta || 0);
         await oldRef.delete();
         totals.moved += 1;
         const balKey = `${previous}|${row.currency}`;
         if (!balanceSent.has(balKey)) {
-          const balRef = oldBase.collection("balances").doc(row.currency);
-          const balSnap = await balRef.get();
-          if (balSnap.exists) {
-            const nextBalance = balanceAfterRemovingPayment(balSnap.data()?.balance, delta);
-            const nextCount = Math.max(0, Number(balSnap.data()?.count || 0) - 1);
-            await balRef.set(
-              { balance: nextBalance, count: nextCount, lastImportedAt: FieldValue.serverTimestamp() },
-              { merge: true }
-            );
-          }
+          await recomputeClientBalance(previous, row.currency);
         }
         logger.info("settlements moved payment", {
           key: row.key,

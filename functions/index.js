@@ -2225,6 +2225,7 @@ try { Object.assign(exports, require("./supplierMail")); } catch (e) { logger.wa
 try { Object.assign(exports, require("./aiEnrichment")); } catch (e) { logger.warn("aiEnrichment module not found", String(e)); }
 try { Object.assign(exports, require("./masterDataExcel")); } catch (e) { logger.warn("masterDataExcel module not found", String(e)); }
 try { Object.assign(exports, require("./ukrIngest")); } catch (e) { logger.warn("ukrIngest module not found", String(e)); }
+try { exports.settlementsTransferCheck = require("./settlementTransfer").settlementsTransferCheck; } catch (e) { logger.warn("settlementTransfer module not found", String(e)); }
 try { exports.onOrderCountsSync = require("./orderCounts").onOrderCountsSync; } catch (e) { logger.warn("orderCounts module not found", String(e)); }
 try { Object.assign(exports, require("./accounting")); } catch (e) { logger.warn("accounting module not found", String(e)); }
 try { Object.assign(exports, require("./accountants")); } catch (e) { logger.warn("accountants module not found", String(e)); }
