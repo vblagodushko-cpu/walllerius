@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import useOverlayBack from '../hooks/useOverlayBack.js';
 
 /** Безпечне відображення: без HTML/Markdown-рендеру (тільки текст + переноси рядків). */
 export default function ProductDetailModal({ product, body, imageUrl, loading, error, onClose }) {
@@ -8,6 +9,8 @@ export default function ProductDetailModal({ product, body, imageUrl, loading, e
     String(product?.viscosities || "").trim()
   );
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  useOverlayBack(Boolean(product), onClose);
+  useOverlayBack(Boolean(product) && lightboxOpen, () => setLightboxOpen(false));
   if (!product) return null;
   return (
     <>

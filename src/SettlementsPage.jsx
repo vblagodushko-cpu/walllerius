@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import useOverlayBack from "./hooks/useOverlayBack.js";
 import { httpsCallable } from "firebase/functions";
 import { collection, getDocs, limit, orderBy, query, startAfter, Timestamp, where } from "firebase/firestore";
 import { db, functions } from "./firebase-config";
@@ -81,6 +82,7 @@ const SettlementsPage = ({
   const [docMeta, setDocMeta] = useState(null);
   const [docModalOpen, setDocModalOpen] = useState(false);
   const [loadingDoc, setLoadingDoc] = useState(false);
+  useOverlayBack(docModalOpen, () => setDocModalOpen(false));
 
   const buildQuery = useCallback(
     (range, currency, pageSize, after) => {

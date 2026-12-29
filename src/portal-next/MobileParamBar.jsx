@@ -1,5 +1,6 @@
 // Підбір по параметрах на телефоні: рядок кнопок, кожна відкриває нижню панель зі значеннями.
 import React, { useEffect, useState } from 'react';
+import useOverlayBack from '../hooks/useOverlayBack.js';
 import {
   BrandFacet, CategoryFacet, PackFacet, ToleranceFacet, ViscosityFacet,
   builtAtLabel, scopeLabel,
@@ -37,6 +38,7 @@ export default function MobileParamBar({
   index, loading, error, onReload, result, selection, onChange, visibility,
 }) {
   const [openId, setOpenId] = useState('');
+  useOverlayBack(Boolean(openId), () => setOpenId(''));
   const patch = (next) => onChange((current) => ({ ...current, ...next }));
   const facet = FACETS.find((item) => item.id === openId);
 

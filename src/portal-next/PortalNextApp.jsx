@@ -18,6 +18,8 @@ import useIsDesktop from './useIsDesktop.js';
 import MasterSearchBox from './MasterSearchBox.jsx';
 import CartSheet from './CartSheet.jsx';
 import ProfilePanel from './ProfilePanel.jsx';
+import useOverlayBack from '../hooks/useOverlayBack.js';
+import { installPortalBackGuard } from '../utils/overlayBackGuard.js';
 
 const VIEWS = [
   { id: 'products', label: 'Товари' },
@@ -96,6 +98,9 @@ export default function PortalNextApp() {
   const [stockSelection, setStockSelection] = useState(EMPTY_STOCK_SEARCH);
   const isDesktop = useIsDesktop();
   const debouncedListQuery = useDebouncedValue(listQuery, 400);
+  useOverlayBack(drawerOpen && !isDesktop, () => setDrawerOpen(false));
+
+  useEffect(() => installPortalBackGuard(), []);
 
   const stockResult = useMemo(() => (
     session.catalogIndex
