@@ -9,6 +9,7 @@ import usePagedQuery from "../hooks/usePagedQuery";
 import PaginatorButton from "../components/PaginatorButton.jsx";
 import { useClientSearch } from "../hooks/useClientSearch.js";
 import { recountOrderBadges } from "../utils/orderCounts.js";
+import useOverlayBack from "../../hooks/useOverlayBack.js";
 
 const appId = import.meta.env.VITE_PROJECT_ID;
 if (!appId) {
@@ -17,6 +18,7 @@ if (!appId) {
 
 /* ------------------------------ Small Modal ------------------------------ */
 function Modal({ title, onClose, children }) {
+  useOverlayBack(true, onClose);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />

@@ -16,6 +16,7 @@ import {
 import { auth, db } from "../../firebase-config";
 import Tabs from "../components/Tabs.jsx";
 import ProductMasterModal from "../components/ProductMasterModal.jsx";
+import useOverlayBack from "../../hooks/useOverlayBack.js";
 
 const appId = import.meta.env.VITE_PROJECT_ID || "embryo-project";
 const PRODUCTS_PATH = `/artifacts/${appId}/public/data/products`;
@@ -158,6 +159,7 @@ export default function PurchasesPage({ setStatus }) {
 
   // Стан модалки створення/редагування замовлення
   const [orderModalProduct, setOrderModalProduct] = useState(null);
+  useOverlayBack(Boolean(orderModalProduct), () => setOrderModalProduct(null));
   const [orderForm, setOrderForm] = useState({
     supplierId: "",
     quantity: "",

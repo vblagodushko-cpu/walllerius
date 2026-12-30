@@ -46,6 +46,7 @@ import {
   normalizeViscosityTagsInput,
   VISCOSITY_FILTER_PROFILES,
 } from "../../utils/viscosities.js";
+import useOverlayBack from "../../hooks/useOverlayBack.js";
 
 const appId = import.meta.env.VITE_PROJECT_ID;
 if (!appId) {
@@ -182,6 +183,7 @@ export default function ProductsPage() {
   const [selectedCurrency, setSelectedCurrency] = useState(() => localStorage.getItem('adminSelectedCurrency') || 'EUR'); // Валюта відображення
   const [uahRate, setUahRate] = useState(null); // Курс UAH до EUR
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  useOverlayBack(mobileSidebarOpen, () => setMobileSidebarOpen(false));
   
   // Клієнт та пошук
   const [selectedClient, setSelectedClient] = useState(() => readManagerDraft()?.client || null);
@@ -231,6 +233,8 @@ export default function ProductsPage() {
   const [managerCart, setManagerCart] = useState(() => readManagerDraft()?.cart || []);
   const [managerCartOpen, setManagerCartOpen] = useState(false);
   const [managerDraft, setManagerDraft] = useState(null);
+  useOverlayBack(managerCartOpen, () => setManagerCartOpen(false));
+  useOverlayBack(Boolean(managerDraft), () => setManagerDraft(null));
   const [managerNote, setManagerNote] = useState(() => readManagerDraft()?.note || "");
   const [managerRequestId, setManagerRequestId] = useState(() => readManagerDraft()?.requestId || "");
   const [placingManagerOrder, setPlacingManagerOrder] = useState(false);
