@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { collection, doc, getDoc, getDocs, setDoc, serverTimestamp, deleteField } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../firebase-config";
+import useOverlayBack from "../../hooks/useOverlayBack.js";
 import {
   deleteProductImagesAtPaths,
   replaceProductImages,
@@ -247,6 +248,7 @@ function buildAiFieldSelection(targetFields = []) {
  * product: { docId, brand, id, name, categories?, pack?, ... }
  */
 export default function ProductMasterModal({ product, onClose, onSaved, onStatus }) {
+  useOverlayBack(true, onClose);
   const notify = (type, text) => onStatus?.({ type, text, message: text });
 
   const [masterForm, setMasterForm] = useState({

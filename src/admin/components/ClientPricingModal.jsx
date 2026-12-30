@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../firebase-config";
+import useOverlayBack from "../../hooks/useOverlayBack.js";
 
 const appId = import.meta.env.VITE_PROJECT_ID || "embryo-project";
 
@@ -10,6 +11,7 @@ const secondary = "px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200";
 const danger = "px-3 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white";
 
 function Modal({ title, onClose, children, wide = false }) {
+  useOverlayBack(true, onClose);
   return (
     <div className="fixed inset-0 bg-black/40 z-50 grid place-items-center p-4">
       <div className={`bg-white rounded-2xl shadow-xl w-full ${wide ? "max-w-5xl" : "max-w-3xl"} max-h-[90vh] overflow-y-auto`}>

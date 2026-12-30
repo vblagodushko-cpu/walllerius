@@ -6,6 +6,7 @@ import RegistrationRequestsTab from "../components/RegistrationRequestsTab.jsx";
 import Tabs from "../components/Tabs.jsx";
 import { useClientSearch } from "../hooks/useClientSearch.js";
 import SettlementsPage from "../../SettlementsPage.jsx";
+import useOverlayBack from "../../hooks/useOverlayBack.js";
 import {
   NO_DIRECTION,
   directionOptions,
@@ -23,6 +24,7 @@ const CLIENTS_PATH = `/artifacts/${appId}/public/data/clients`;
 
 /** Модалка редагування клієнта */
 function EditClientModal({ client, onClose, onSaved }) {
+  useOverlayBack(true, onClose);
   const [name, setName] = useState(client?.name || "");
   const [phone, setPhone] = useState(client?.phone || "");
   const [email, setEmail] = useState(client?.email || "");
@@ -166,6 +168,7 @@ function EditClientModal({ client, onClose, onSaved }) {
 
 /** Модалка встановлення пароля з генерацією тексту для копіювання */
 function SetPasswordModal({ client, onClose }) {
+  useOverlayBack(true, onClose);
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -290,6 +293,7 @@ function SetPasswordModal({ client, onClose }) {
 
 /** Модалка створення нового клієнта */
 function CreateClientModal({ onClose, onSaved, setStatus }) {
+  useOverlayBack(true, onClose);
   const [id, setId] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -559,6 +563,7 @@ function ReceivablesTab() {
   const [direction, setDirection] = useState("");
   const [includeCredit, setIncludeCredit] = useState(false);
   const [opened, setOpened] = useState(null);
+  useOverlayBack(Boolean(opened), () => setOpened(null));
   const [sortKey, setSortKey] = useState("UAH");
   const [sortDir, setSortDir] = useState("desc");
   const clientSearch = useClientSearch({ debounceMs: 300, maxResults: null, autoLoad: true });

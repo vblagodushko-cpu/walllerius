@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { collection, getDocs } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import { db, functions } from "../../firebase-config";
+import useOverlayBack from "../../hooks/useOverlayBack.js";
 
 const appId = import.meta.env.VITE_PROJECT_ID;
 const LAST_MERGE_KEY = "adminLastBrandMergeLogId";
@@ -75,6 +76,7 @@ function PreviewTable({ preview }) {
 }
 
 function MergeModal({ selected, onClose, onDone, setStatus }) {
+  useOverlayBack(true, () => onClose(false));
   const sorted = useMemo(
     () => [...selected].sort((a, b) => (b.productCount ?? 0) - (a.productCount ?? 0) || a.name.localeCompare(b.name)),
     [selected]
